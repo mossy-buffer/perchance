@@ -167,8 +167,9 @@ STRICT ITEM RULES (so image generation stays 100% consistent):
 - For EVERY top/dress/hoodie: "cut" MUST state exact sleeve type (sleeveless, spaghetti-strap, short-sleeved, long-sleeved, off-shoulder, or halter), neckline (crew neck, scoop neck, V-neck, square neck), and length (cropped above waist, hip-length, mini).
 - For EVERY bottom/skirt: "cut" MUST state waist rise and length (e.g. high-waisted ankle-length, high-waisted mini, high-waisted short).
 - For EVERY bikini: "cut" MUST state strap/cup/bottom style (e.g. triangle tie-strap halter, high-cut tie-side).
+- Write "n" as a vivid image-prompt-style garment phrase (NOT bare words like "hoodie" or "top"): e.g. "oversized drop-shoulder hoodie", "ribbed cropped baby tee", "high-waisted wide-leg cargo pants", "scrunch push-up gym leggings".
 ${existing ? `Do NOT reuse titles: ${existing}.` : ""}
-JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}]}`;
+JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}]}`;
 
           const { raw, data: p } = await generateJson(execPrompt, true);
           const list = extractOutfitsFromParsed(p);
@@ -240,7 +241,8 @@ STRICT rules: ${focusedStyle}
 ${dislikesStr ? `Avoid dislikes: ${dislikesStr}.` : ""}
 Follow her exact preferred cuts and include variety within her style (2 matching sets, 1 mismatched combo, 1 bottom-only/no-bra, 1 lace/lingerie set, 1 commando with empty items []).
 NEVER leave "c" (exact color), "cut" (strap/style), or "mat" (fabric/finish) blank for any item!
-JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lingerie|Commando","items":[{"n":"item noun","c":"exact color","cut":"exact cut/straps","mat":"fabric/finish"}]}]}`;
+Write "n" as a vivid image-prompt-style phrase (NOT bare "bra" or "panties"): e.g. "scalloped floral lace push-up bra", "minimal seamless cotton string thong".
+JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lingerie|Commando","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"exact cut/straps","mat":"fabric/finish"}]}]}`;
 
       let added = 0;
       for (let attempt = 0; attempt < 2 && added === 0; attempt++) {
@@ -282,8 +284,8 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
       const prompt = `Output ONLY valid minified JSON. No markdown.
 Create ONE specific outfit for ${getCharName()} based strictly on this request: "${desc}".
 Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || extractStyleSection(initCleanText) || "see description"}".
-CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent.
-JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
+CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent. Write "n" as a vivid image-prompt-style garment phrase (NOT bare words like "top" or "pants").
+JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
 
       const { raw, data } = await generateJson(prompt, true);
       const list = extractOutfitsFromParsed(data);

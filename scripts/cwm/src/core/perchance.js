@@ -134,14 +134,9 @@
   function syncShortcutButtons(state, choices) {
     try {
       if (typeof oc === "undefined" || !oc.thread) return;
-      const enabled = state?.meta?.options?.smartChoices !== false;
       const cur = Array.isArray(oc.thread.shortcutButtons) ? oc.thread.shortcutButtons : [];
       // Keep any non-CWM user shortcuts intact across refreshes
       const userButtons = cur.filter((b) => b && !b.__cwmChoice);
-      if (!enabled) {
-        if (userButtons.length !== cur.length) oc.thread.shortcutButtons = userButtons;
-        return;
-      }
       const list = Array.isArray(choices)
         ? choices
           .map((c) => {
@@ -156,12 +151,11 @@
           .filter((c) => c && c.label && c.msg)
           .slice(0, 4)
         : [];
-      const autoSend = !!state?.meta?.options?.choicesAutoSend;
       const dynamicButtons = list.map((c) => ({
         name: `▸ ${c.label.slice(0, 26)}`,
         message: c.msg.slice(0, 180),
         insertionType: "replace",
-        autoSend,
+        autoSend: false,
         clearAfterSend: true,
         __cwmChoice: true
       }));

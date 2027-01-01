@@ -1,16 +1,16 @@
 /**
- * Perchance Character & World Manager 7.7.1 (AI Shortcut Choices, Full German Labels & Visual Outfit Cards)
- * - Smart AI Choices: analyzer optionally returns 2-4 situational quick-reply buttons written
- *   to oc.thread.shortcutButtons (preserves user's own shortcuts; 0 extra LLM calls)
- * - Visual Outfit Cards: color swatch bars & dots per garment, full item list visible without edit modal
- * - Full German Labels: replaced unnecessary abbreviations, renamed "Intim & Tabu" -> "Intim & Grenzen"
- * - Keeps all v7.7.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.7.2 (Slot-Labeled Outfit Cards, Image-Style Garments & Auto Choices)
+ * - Auto Choices: AI situational quick-reply buttons run automatically with zero extra config
+ * - Garment Slot Cards: removed decorative dots/bars; every item shows its exact type & worn zone
+ *   (Oberteil/Oberkörper, Unterteil/Beine, Einteiler/Ganzkörper, BH/Oberkörper, Slip/Hüfte, Füße)
+ *   plus the full image-prompt-style description directly on the card
+ * - Keeps all v7.7.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.7.1";
+  const VERSION = "7.7.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -123,9 +123,7 @@
         autoImageMode: "off",
         postChatDeltas: true,
         autoNpcEvents: true,
-        antiGodmode: false,
-        smartChoices: true,
-        choicesAutoSend: false
+        antiGodmode: false
       }
     },
     profile: {
@@ -442,14 +440,9 @@
   function syncShortcutButtons(state, choices) {
     try {
       if (typeof oc === "undefined" || !oc.thread) return;
-      const enabled = state?.meta?.options?.smartChoices !== false;
       const cur = Array.isArray(oc.thread.shortcutButtons) ? oc.thread.shortcutButtons : [];
       // Keep any non-CWM user shortcuts intact across refreshes
       const userButtons = cur.filter((b) => b && !b.__cwmChoice);
-      if (!enabled) {
-        if (userButtons.length !== cur.length) oc.thread.shortcutButtons = userButtons;
-        return;
-      }
       const list = Array.isArray(choices)
         ? choices
           .map((c) => {
@@ -464,12 +457,11 @@
           .filter((c) => c && c.label && c.msg)
           .slice(0, 4)
         : [];
-      const autoSend = !!state?.meta?.options?.choicesAutoSend;
       const dynamicButtons = list.map((c) => ({
         name: `▸ ${c.label.slice(0, 26)}`,
         message: c.msg.slice(0, 180),
         insertionType: "replace",
-        autoSend,
+        autoSend: false,
         clearAfterSend: true,
         __cwmChoice: true
       }));
@@ -828,6 +820,21 @@
 
   function isBottomUwItem(item) {
     return /\b(thong|string|panties|briefs|knickers|boyshorts|hipsters|lingerie bottom)\b/i.test(`${item?.name || ""} ${item?.visual || ""}`);
+  }
+
+  function getGarmentSlotInfo(item) {
+    if (isUnderwearItem(item)) {
+      if (isBraItem(item)) return { key: "bra", label: "BH", zone: "Oberkörper" };
+      if (isBottomUwItem(item)) return { key: "panty", label: "Slip", zone: "Hüfte" };
+      return { key: "bra", label: "Unterwäsche", zone: "Körper" };
+    }
+    const slot = classifyOuterSlot(item);
+    if (slot === "full") return { key: "full", label: "Einteiler", zone: "Ganzkörper" };
+    if (slot === "jacket") return { key: "jacket", label: "Überzieher", zone: "Oberkörper" };
+    if (slot === "upper") return { key: "upper", label: "Oberteil", zone: "Oberkörper" };
+    if (slot === "lower") return { key: "lower", label: "Unterteil", zone: "Beine" };
+    if (slot === "footwear") return { key: "footwear", label: "Schuhe/Socken", zone: "Füße" };
+    return { key: "other", label: "Accessoire", zone: "Detail" };
   }
 
   function flattenStyleProfile(val) {
@@ -3154,8 +3161,9 @@ STRICT ITEM RULES (so image generation stays 100% consistent):
 - For EVERY top/dress/hoodie: "cut" MUST state exact sleeve type (sleeveless, spaghetti-strap, short-sleeved, long-sleeved, off-shoulder, or halter), neckline (crew neck, scoop neck, V-neck, square neck), and length (cropped above waist, hip-length, mini).
 - For EVERY bottom/skirt: "cut" MUST state waist rise and length (e.g. high-waisted ankle-length, high-waisted mini, high-waisted short).
 - For EVERY bikini: "cut" MUST state strap/cup/bottom style (e.g. triangle tie-strap halter, high-cut tie-side).
+- Write "n" as a vivid image-prompt-style garment phrase (NOT bare words like "hoodie" or "top"): e.g. "oversized drop-shoulder hoodie", "ribbed cropped baby tee", "high-waisted wide-leg cargo pants", "scrunch push-up gym leggings".
 ${existing ? `Do NOT reuse titles: ${existing}.` : ""}
-JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}]}`;
+JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}]}`;
 
           const { raw, data: p } = await generateJson(execPrompt, true);
           const list = extractOutfitsFromParsed(p);
@@ -3227,7 +3235,8 @@ STRICT rules: ${focusedStyle}
 ${dislikesStr ? `Avoid dislikes: ${dislikesStr}.` : ""}
 Follow her exact preferred cuts and include variety within her style (2 matching sets, 1 mismatched combo, 1 bottom-only/no-bra, 1 lace/lingerie set, 1 commando with empty items []).
 NEVER leave "c" (exact color), "cut" (strap/style), or "mat" (fabric/finish) blank for any item!
-JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lingerie|Commando","items":[{"n":"item noun","c":"exact color","cut":"exact cut/straps","mat":"fabric/finish"}]}]}`;
+Write "n" as a vivid image-prompt-style phrase (NOT bare "bra" or "panties"): e.g. "scalloped floral lace push-up bra", "minimal seamless cotton string thong".
+JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lingerie|Commando","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"exact cut/straps","mat":"fabric/finish"}]}]}`;
 
       let added = 0;
       for (let attempt = 0; attempt < 2 && added === 0; attempt++) {
@@ -3269,8 +3278,8 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
       const prompt = `Output ONLY valid minified JSON. No markdown.
 Create ONE specific outfit for ${getCharName()} based strictly on this request: "${desc}".
 Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || extractStyleSection(initCleanText) || "see description"}".
-CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent.
-JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
+CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent. Write "n" as a vivid image-prompt-style garment phrase (NOT bare words like "top" or "pants").
+JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"descriptive garment phrase","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
 
       const { raw, data } = await generateJson(prompt, true);
       const list = extractOutfitsFromParsed(data);
@@ -3522,21 +3531,18 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       .cwm-wd-card{background:#131922;border:1px solid #222c3a;border-radius:11px;padding:10px 11px;display:flex;flex-direction:column;gap:7px;min-width:0;}
       .cwm-wd-card.uw{border-color:rgba(247,120,186,0.3);}
       .cwm-wd-card.worn{border-color:#448aff;background:rgba(35,116,242,0.08);}
-      .cwm-swatch-bar{display:flex;height:5px;border-radius:999px;overflow:hidden;gap:2px;background:#1d2530;}
-      .cwm-swatch-bar>span{flex:1;display:block;border-radius:999px;}
-      .cwm-swatch-dot{width:9px;height:9px;border-radius:999px;flex-shrink:0;border:1px solid rgba(255,255,255,0.22);display:inline-block;}
       .cwm-wd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;}
       .cwm-wd-name{font-size:13.5px;font-weight:700;color:#f0f6fc;line-height:1.25;}
       .cwm-wd-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#8b949e;}
-      .cwm-dot{width:7px;height:7px;border-radius:999px;flex-shrink:0;background:#8b949e;}
-      .cwm-dot.modest{background:#58a6ff;}
-      .cwm-dot.casual{background:#3fb950;}
-      .cwm-dot.fitted{background:#d29922;}
-      .cwm-dot.bold{background:#f778ba;}
-      .cwm-dot.revealing{background:#f85149;}
       .cwm-wd-items{font-size:11px;color:#9eaab8;line-height:1.3;flex:1;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
-      .cwm-wd-item-list{display:flex;flex-direction:column;gap:4px;}
-      .cwm-wd-item-row{display:flex;align-items:center;gap:7px;font-size:12px;color:#dbe2ea;background:#0d1218;border:1px solid #1e2631;border-radius:7px;padding:4px 8px;line-height:1.3;}
+      .cwm-wd-item-list{display:flex;flex-direction:column;gap:5px;}
+      .cwm-wd-item-row{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#dbe2ea;background:#0d1218;border:1px solid #1e2631;border-radius:8px;padding:6px 8px;line-height:1.35;}
+      .cwm-slot-head{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+      .cwm-slot-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#9ecbff;letter-spacing:0.01em;}
+      .cwm-slot-badge.uw{color:#f9b4d4;}
+      .cwm-slot-badge svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+      .cwm-slot-zone{font-size:10.5px;color:#7d8590;font-weight:600;}
+      .cwm-slot-text{font-size:12px;color:#dbe2ea;line-height:1.35;}
       .cwm-wd-acts{display:flex;gap:5px;align-items:center;margin-top:2px;}
       .cwm-wd-acts .cwm-btn-sm{min-height:34px;padding:4px 10px;font-size:12px;}
       .cwm-wd-icon{min-width:34px;height:34px;padding:0;border-radius:8px;border:1px solid #2c3643;background:#1c2430;color:#c9d1d9;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
@@ -3783,55 +3789,35 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     return names.length ? `<ul style="margin:2px 0 2px 16px;padding:0;font-size:12px;color:#c9d1d9;">${names.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>` : `<div class="cwm-muted">${escapeHtml(empty)}</div>`;
   };
 
-  const GARMENT_COLORS = [
-    [/burgundy|wine|maroon|bordeaux|weinrot/i, "#722f37"],
-    [/crimson|scarlet|ruby|\bred\b|\brot\b/i, "#c93b3b"],
-    [/blush|dusty\s*rose|pastel\s*pink|rosa/i, "#e8a0b4"],
-    [/pink|magenta|fuchsia/i, "#d95b96"],
-    [/plum|aubergine|violet|lila|violett/i, "#6d3f75"],
-    [/purple|lavender|lavendel/i, "#8f6cb8"],
-    [/navy|midnight\s*blue|dunkelblau|marine/i, "#1e3a5f"],
-    [/denim|indigo/i, "#3b5f8a"],
-    [/cobalt|sky|light\s*blue|baby\s*blue|hellblau|\bblue\b|\bblau\b/i, "#4a86c8"],
-    [/teal|turquoise|aqua|türkis/i, "#2e9ca0"],
-    [/emerald|forest|smaragd/i, "#1f6f54"],
-    [/olive|oliv|khaki/i, "#5e6e3e"],
-    [/sage|mint|green|grün/i, "#4e8c65"],
-    [/gold|mustard|amber|senf/i, "#c9972e"],
-    [/yellow|gelb|lemon/i, "#d9c24b"],
-    [/coral|peach|apricot|koralle/i, "#e07b64"],
-    [/orange|rust|terracotta/i, "#cc6633"],
-    [/espresso|chocolate|brown|braun|mocha|camel|taupe/i, "#6e4e37"],
-    [/beige|sand|tan|nude/i, "#c7b299"],
-    [/ivory|cream|ecru|creme|elfenbein/i, "#e6dfd1"],
-    [/white|weiß|weiss/i, "#eceff4"],
-    [/charcoal|anthrazit|slate|gunmetal/i, "#3d444d"],
-    [/heather\s*gr[ae]y|light\s*gr[ae]y|silver|silber|hellgrau/i, "#9aa3ad"],
-    [/gr[ae]y|grau/i, "#6e7681"],
-    [/black|schwarz/i, "#181c22"]
-  ];
+  const SLOT_ICONS = {
+    upper: `<svg viewBox="0 0 24 24"><path d="M16 4l4 3-2 4-2-1v10H8V10l-2 1-2-4 4-3c1 1.5 2.5 2 4 2s3-.5 4-2z"/></svg>`,
+    jacket: `<svg viewBox="0 0 24 24"><path d="M15 3l5 4-2 5-2-1v10H8V11l-2 1-2-5 5-4"/><path d="M12 3v18"/></svg>`,
+    lower: `<svg viewBox="0 0 24 24"><path d="M6 4h12l-1 16h-4l-1-9-1 9H7z"/></svg>`,
+    full: `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 6 3 12H5L8 9z"/><path d="M8 9h8"/></svg>`,
+    footwear: `<svg viewBox="0 0 24 24"><path d="M4 16v-4l5 1 4-4 3 3 4 2v2z"/><path d="M4 18h16"/></svg>`,
+    bra: `<svg viewBox="0 0 24 24"><path d="M6 6v5M18 6v5"/><path d="M4 13a4 4 0 0 0 8 0 4 4 0 0 0 8 0"/><path d="M4 16h16"/></svg>`,
+    panty: `<svg viewBox="0 0 24 24"><path d="M4 7h16l-6 11h-4z"/></svg>`,
+    other: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 8v8M8 12h8"/></svg>`
+  };
 
-  function inferGarmentColor(item) {
-    const txt = `${typeof item === "string" ? item : `${item?.name || ""} ${item?.visual || ""}`}`;
-    for (const [rx, hex] of GARMENT_COLORS) if (rx.test(txt)) return hex;
-    return "#485260";
+  function getItemDisplayText(item) {
+    if (typeof item === "string") return item.trim();
+    const nm = String(item?.name || item?.n || "").trim();
+    const vis = String(item?.visual || "").replace(/\s+/g, " ").trim();
+    if (vis && vis.length > nm.length + 4) return vis;
+    return nm || vis;
   }
 
   function renderItemRows(items, emptyText) {
-    const list = (items || []).filter((i) => (typeof i === "string" ? i : (i?.name || i?.n || "")).trim());
+    const list = (items || []).filter((i) => getItemDisplayText(i));
     if (!list.length) return `<div class="cwm-muted">${escapeHtml(emptyText)}</div>`;
     return `<div class="cwm-wd-item-list">${list.map((i) => {
-      const nm = typeof i === "string" ? i : (i.name || i.n || "");
+      const text = getItemDisplayText(i);
+      const slot = getGarmentSlotInfo(i);
+      const isUw = isUnderwearItem(i);
       const cond = (i && typeof i === "object" && i.condition && i.condition !== "Normal") ? ` <span class="cwm-muted">(${escapeHtml(i.condition)})</span>` : "";
-      const col = inferGarmentColor(i);
-      return `<div class="cwm-wd-item-row"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(nm)}${cond}</span></div>`;
+      return `<div class="cwm-wd-item-row"><div class="cwm-slot-head"><span class="cwm-slot-badge${isUw ? " uw" : ""}">${SLOT_ICONS[slot.key] || SLOT_ICONS.other}<span>${escapeHtml(slot.label)}</span></span><span class="cwm-slot-zone">${escapeHtml(slot.zone)}</span></div><div class="cwm-slot-text">${escapeHtml(text)}${cond}</div></div>`;
     }).join("")}</div>`;
-  }
-
-  function renderSwatchBar(items) {
-    const cols = (items || []).map(inferGarmentColor).filter(Boolean).slice(0, 6);
-    if (!cols.length) return "";
-    return `<div class="cwm-swatch-bar">${cols.map((c) => `<span style="background:${c};"></span>`).join("")}</div>`;
   }
 
   const ICONS = {
@@ -3999,25 +3985,23 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     } else if (tab === "style") {
       const sv = ["all", "outer", "under", "profile"].includes(RUNTIME.styleView) ? RUNTIME.styleView : "all";
 
-      // Visual hero card with real color dots per active garment (outer & underwear subtly distinguished)
+      // Active worn garments with clear slot icon, type label, worn zone & image-style description
       const activePills = s.clothing.items.map((i) => {
         const uwCls = isUnderwearItem(i) ? " uw" : "";
         const offCls = i.status !== "worn" ? " off" : "";
-        const col = inferGarmentColor(i);
-        return `<button type="button" class="cwm-item-chip${uwCls}${offCls}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(i.name)}${i.condition !== "Normal" ? ` · ${escapeHtml(i.condition)}` : ""}</span></button>`;
+        const slot = getGarmentSlotInfo(i);
+        const text = getItemDisplayText(i);
+        const cond = i.condition !== "Normal" ? ` · ${i.condition}` : "";
+        return `<button type="button" class="cwm-wd-item-row" style="width:100%;text-align:left;cursor:pointer;${i.status !== "worn" ? "opacity:.48;text-decoration:line-through;" : ""}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen"><div class="cwm-slot-head"><span class="cwm-slot-badge${uwCls}">${SLOT_ICONS[slot.key] || SLOT_ICONS.other}<span>${escapeHtml(slot.label)}</span></span><span class="cwm-slot-zone">${escapeHtml(slot.zone)}${i.status !== "worn" ? " · Aus" : ""}</span></div><div class="cwm-slot-text">${escapeHtml(text)}${escapeHtml(cond)}</div></button>`;
       }).join("");
 
       const heroCard = `
         <div class="cwm-card">
-          ${renderSwatchBar(s.clothing.items.filter((i) => i.status === "worn"))}
           <div class="cwm-row" style="justify-content:space-between;">
-            <div class="cwm-row" style="gap:6px;">
-              <span class="cwm-dot ${escapeHtml(curAllure)}"></span>
-              <strong style="font-size:15px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
-            </div>
+            <strong style="font-size:15px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
             <span class="cwm-chip">${escapeHtml(s.clothing.outfit.intendedFor || "Alltag")} · ${escapeHtml(curAllure)}</span>
           </div>
-          <div class="cwm-pill-row">${activePills || `<span class="cwm-muted">Keine Kleidungsstücke aktiv.</span>`}</div>
+          <div class="cwm-wd-item-list">${activePills || `<span class="cwm-muted">Keine Kleidungsstücke aktiv.</span>`}</div>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="clEdit">+ Teil hinzufügen</button>
             <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-p" data-act="saveWd">Als Outfit speichern</button>
@@ -4039,12 +4023,11 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         const al = inferOutfitAllure(wd, wd.items);
         const isWorn = curOutfitLower && String(wd.name || "").toLowerCase() === curOutfitLower;
         return `<div class="cwm-wd-card${isWorn ? " worn" : ""}">
-          ${renderSwatchBar(wd.items)}
           <div class="cwm-wd-top">
             <div class="cwm-wd-name">${escapeHtml(wd.name)}</div>
             <button type="button" class="cwm-chip cwm-chip-btn ${["loved", "liked"].includes(wd.reaction) ? "cwm-chip-love" : (wd.reaction === "disliked" ? "cwm-chip-limit" : "")}" style="min-height:26px;padding:2px 8px;font-size:11px;" data-act="cycleWdReact" data-id="${wd.id}">${escapeHtml(wd.reaction || "Bewerten")}</button>
           </div>
-          <div class="cwm-wd-meta"><span class="cwm-dot ${escapeHtml(al)}"></span><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span>${wd.intent ? `<span>· ${escapeHtml(wd.intent)}</span>` : ""}</div>
+          <div class="cwm-wd-meta"><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span>${wd.intent ? `<span>· ${escapeHtml(wd.intent)}</span>` : ""}</div>
           ${renderItemRows(wd.items, "Keine Teile gespeichert")}
           ${wd.reactionNote ? `<div class="cwm-muted" style="font-size:11px;">Feedback: ${escapeHtml(wd.reactionNote)}</div>` : ""}
           <div class="cwm-wd-acts">
@@ -4058,7 +4041,6 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       const uwCard = (u) => {
         const isWorn = curUwLower && String(u.name || "").toLowerCase() === curUwLower;
         return `<div class="cwm-wd-card uw${isWorn ? " worn" : ""}">
-          ${renderSwatchBar(u.items)}
           <div class="cwm-wd-top">
             <div class="cwm-wd-name">${escapeHtml(u.name)}</div>
             <span class="cwm-chip">${escapeHtml(u.type || "Set")}</span>
@@ -4313,10 +4295,6 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         const diagRoleLen = getCharField("roleInstruction").length;
         const diagInitLen = getCharField("initialMessages").length;
         pane = `<div class="cwm-card">
-          <div class="cwm-grid c2">
-            <button type="button" class="cwm-btn cwm-btn-sm ${o.smartChoices !== false ? "cwm-btn-on" : ""}" data-act="tog" data-k="smartChoices">Auswahl-Buttons: ${o.smartChoices !== false ? "AN" : "AUS"}</button>
-            <button type="button" class="cwm-btn cwm-btn-sm ${o.choicesAutoSend ? "cwm-btn-on" : ""}" data-act="tog" data-k="choicesAutoSend">Direkt senden: ${o.choicesAutoSend ? "AN" : "AUS"}</button>
-          </div>
           <div class="cwm-grid c3">
             <button type="button" class="cwm-btn cwm-btn-sm ${o.postChatDeltas ? "cwm-btn-on" : ""}" data-act="tog" data-k="postChatDeltas">Deltas: ${o.postChatDeltas ? "AN" : "AUS"}</button>
             <button type="button" class="cwm-btn cwm-btn-sm ${o.autoNpcEvents ? "cwm-btn-on" : ""}" data-act="tog" data-k="autoNpcEvents">NPCs: ${o.autoNpcEvents ? "AN" : "AUS"}</button>

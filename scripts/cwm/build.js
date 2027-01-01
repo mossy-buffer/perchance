@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.7.1 (AI Shortcut Choices, Full German Labels & Visual Outfit Cards)
- * - Smart AI Choices: analyzer optionally returns 2-4 situational quick-reply buttons written
- *   to oc.thread.shortcutButtons (preserves user's own shortcuts; 0 extra LLM calls)
- * - Visual Outfit Cards: color swatch bars & dots per garment, full item list visible without edit modal
- * - Full German Labels: replaced unnecessary abbreviations, renamed "Intim & Tabu" -> "Intim & Grenzen"
- * - Keeps all v7.7.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.7.2 (Slot-Labeled Outfit Cards, Image-Style Garments & Auto Choices)
+ * - Auto Choices: AI situational quick-reply buttons run automatically with zero extra config
+ * - Garment Slot Cards: removed decorative dots/bars; every item shows its exact type & worn zone
+ *   (Oberteil/Oberkörper, Unterteil/Beine, Einteiler/Ganzkörper, BH/Oberkörper, Slip/Hüfte, Füße)
+ *   plus the full image-prompt-style description directly on the card
+ * - Keeps all v7.7.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

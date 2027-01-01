@@ -6,55 +6,35 @@
     return names.length ? `<ul style="margin:2px 0 2px 16px;padding:0;font-size:12px;color:#c9d1d9;">${names.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>` : `<div class="cwm-muted">${escapeHtml(empty)}</div>`;
   };
 
-  const GARMENT_COLORS = [
-    [/burgundy|wine|maroon|bordeaux|weinrot/i, "#722f37"],
-    [/crimson|scarlet|ruby|\bred\b|\brot\b/i, "#c93b3b"],
-    [/blush|dusty\s*rose|pastel\s*pink|rosa/i, "#e8a0b4"],
-    [/pink|magenta|fuchsia/i, "#d95b96"],
-    [/plum|aubergine|violet|lila|violett/i, "#6d3f75"],
-    [/purple|lavender|lavendel/i, "#8f6cb8"],
-    [/navy|midnight\s*blue|dunkelblau|marine/i, "#1e3a5f"],
-    [/denim|indigo/i, "#3b5f8a"],
-    [/cobalt|sky|light\s*blue|baby\s*blue|hellblau|\bblue\b|\bblau\b/i, "#4a86c8"],
-    [/teal|turquoise|aqua|türkis/i, "#2e9ca0"],
-    [/emerald|forest|smaragd/i, "#1f6f54"],
-    [/olive|oliv|khaki/i, "#5e6e3e"],
-    [/sage|mint|green|grün/i, "#4e8c65"],
-    [/gold|mustard|amber|senf/i, "#c9972e"],
-    [/yellow|gelb|lemon/i, "#d9c24b"],
-    [/coral|peach|apricot|koralle/i, "#e07b64"],
-    [/orange|rust|terracotta/i, "#cc6633"],
-    [/espresso|chocolate|brown|braun|mocha|camel|taupe/i, "#6e4e37"],
-    [/beige|sand|tan|nude/i, "#c7b299"],
-    [/ivory|cream|ecru|creme|elfenbein/i, "#e6dfd1"],
-    [/white|weiß|weiss/i, "#eceff4"],
-    [/charcoal|anthrazit|slate|gunmetal/i, "#3d444d"],
-    [/heather\s*gr[ae]y|light\s*gr[ae]y|silver|silber|hellgrau/i, "#9aa3ad"],
-    [/gr[ae]y|grau/i, "#6e7681"],
-    [/black|schwarz/i, "#181c22"]
-  ];
+  const SLOT_ICONS = {
+    upper: `<svg viewBox="0 0 24 24"><path d="M16 4l4 3-2 4-2-1v10H8V10l-2 1-2-4 4-3c1 1.5 2.5 2 4 2s3-.5 4-2z"/></svg>`,
+    jacket: `<svg viewBox="0 0 24 24"><path d="M15 3l5 4-2 5-2-1v10H8V11l-2 1-2-5 5-4"/><path d="M12 3v18"/></svg>`,
+    lower: `<svg viewBox="0 0 24 24"><path d="M6 4h12l-1 16h-4l-1-9-1 9H7z"/></svg>`,
+    full: `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 6 3 12H5L8 9z"/><path d="M8 9h8"/></svg>`,
+    footwear: `<svg viewBox="0 0 24 24"><path d="M4 16v-4l5 1 4-4 3 3 4 2v2z"/><path d="M4 18h16"/></svg>`,
+    bra: `<svg viewBox="0 0 24 24"><path d="M6 6v5M18 6v5"/><path d="M4 13a4 4 0 0 0 8 0 4 4 0 0 0 8 0"/><path d="M4 16h16"/></svg>`,
+    panty: `<svg viewBox="0 0 24 24"><path d="M4 7h16l-6 11h-4z"/></svg>`,
+    other: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 8v8M8 12h8"/></svg>`
+  };
 
-  function inferGarmentColor(item) {
-    const txt = `${typeof item === "string" ? item : `${item?.name || ""} ${item?.visual || ""}`}`;
-    for (const [rx, hex] of GARMENT_COLORS) if (rx.test(txt)) return hex;
-    return "#485260";
+  function getItemDisplayText(item) {
+    if (typeof item === "string") return item.trim();
+    const nm = String(item?.name || item?.n || "").trim();
+    const vis = String(item?.visual || "").replace(/\s+/g, " ").trim();
+    if (vis && vis.length > nm.length + 4) return vis;
+    return nm || vis;
   }
 
   function renderItemRows(items, emptyText) {
-    const list = (items || []).filter((i) => (typeof i === "string" ? i : (i?.name || i?.n || "")).trim());
+    const list = (items || []).filter((i) => getItemDisplayText(i));
     if (!list.length) return `<div class="cwm-muted">${escapeHtml(emptyText)}</div>`;
     return `<div class="cwm-wd-item-list">${list.map((i) => {
-      const nm = typeof i === "string" ? i : (i.name || i.n || "");
+      const text = getItemDisplayText(i);
+      const slot = getGarmentSlotInfo(i);
+      const isUw = isUnderwearItem(i);
       const cond = (i && typeof i === "object" && i.condition && i.condition !== "Normal") ? ` <span class="cwm-muted">(${escapeHtml(i.condition)})</span>` : "";
-      const col = inferGarmentColor(i);
-      return `<div class="cwm-wd-item-row"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(nm)}${cond}</span></div>`;
+      return `<div class="cwm-wd-item-row"><div class="cwm-slot-head"><span class="cwm-slot-badge${isUw ? " uw" : ""}">${SLOT_ICONS[slot.key] || SLOT_ICONS.other}<span>${escapeHtml(slot.label)}</span></span><span class="cwm-slot-zone">${escapeHtml(slot.zone)}</span></div><div class="cwm-slot-text">${escapeHtml(text)}${cond}</div></div>`;
     }).join("")}</div>`;
-  }
-
-  function renderSwatchBar(items) {
-    const cols = (items || []).map(inferGarmentColor).filter(Boolean).slice(0, 6);
-    if (!cols.length) return "";
-    return `<div class="cwm-swatch-bar">${cols.map((c) => `<span style="background:${c};"></span>`).join("")}</div>`;
   }
 
   const ICONS = {
@@ -222,25 +202,23 @@
     } else if (tab === "style") {
       const sv = ["all", "outer", "under", "profile"].includes(RUNTIME.styleView) ? RUNTIME.styleView : "all";
 
-      // Visual hero card with real color dots per active garment (outer & underwear subtly distinguished)
+      // Active worn garments with clear slot icon, type label, worn zone & image-style description
       const activePills = s.clothing.items.map((i) => {
         const uwCls = isUnderwearItem(i) ? " uw" : "";
         const offCls = i.status !== "worn" ? " off" : "";
-        const col = inferGarmentColor(i);
-        return `<button type="button" class="cwm-item-chip${uwCls}${offCls}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(i.name)}${i.condition !== "Normal" ? ` · ${escapeHtml(i.condition)}` : ""}</span></button>`;
+        const slot = getGarmentSlotInfo(i);
+        const text = getItemDisplayText(i);
+        const cond = i.condition !== "Normal" ? ` · ${i.condition}` : "";
+        return `<button type="button" class="cwm-wd-item-row" style="width:100%;text-align:left;cursor:pointer;${i.status !== "worn" ? "opacity:.48;text-decoration:line-through;" : ""}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen"><div class="cwm-slot-head"><span class="cwm-slot-badge${uwCls}">${SLOT_ICONS[slot.key] || SLOT_ICONS.other}<span>${escapeHtml(slot.label)}</span></span><span class="cwm-slot-zone">${escapeHtml(slot.zone)}${i.status !== "worn" ? " · Aus" : ""}</span></div><div class="cwm-slot-text">${escapeHtml(text)}${escapeHtml(cond)}</div></button>`;
       }).join("");
 
       const heroCard = `
         <div class="cwm-card">
-          ${renderSwatchBar(s.clothing.items.filter((i) => i.status === "worn"))}
           <div class="cwm-row" style="justify-content:space-between;">
-            <div class="cwm-row" style="gap:6px;">
-              <span class="cwm-dot ${escapeHtml(curAllure)}"></span>
-              <strong style="font-size:15px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
-            </div>
+            <strong style="font-size:15px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
             <span class="cwm-chip">${escapeHtml(s.clothing.outfit.intendedFor || "Alltag")} · ${escapeHtml(curAllure)}</span>
           </div>
-          <div class="cwm-pill-row">${activePills || `<span class="cwm-muted">Keine Kleidungsstücke aktiv.</span>`}</div>
+          <div class="cwm-wd-item-list">${activePills || `<span class="cwm-muted">Keine Kleidungsstücke aktiv.</span>`}</div>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="clEdit">+ Teil hinzufügen</button>
             <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-p" data-act="saveWd">Als Outfit speichern</button>
@@ -262,12 +240,11 @@
         const al = inferOutfitAllure(wd, wd.items);
         const isWorn = curOutfitLower && String(wd.name || "").toLowerCase() === curOutfitLower;
         return `<div class="cwm-wd-card${isWorn ? " worn" : ""}">
-          ${renderSwatchBar(wd.items)}
           <div class="cwm-wd-top">
             <div class="cwm-wd-name">${escapeHtml(wd.name)}</div>
             <button type="button" class="cwm-chip cwm-chip-btn ${["loved", "liked"].includes(wd.reaction) ? "cwm-chip-love" : (wd.reaction === "disliked" ? "cwm-chip-limit" : "")}" style="min-height:26px;padding:2px 8px;font-size:11px;" data-act="cycleWdReact" data-id="${wd.id}">${escapeHtml(wd.reaction || "Bewerten")}</button>
           </div>
-          <div class="cwm-wd-meta"><span class="cwm-dot ${escapeHtml(al)}"></span><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span>${wd.intent ? `<span>· ${escapeHtml(wd.intent)}</span>` : ""}</div>
+          <div class="cwm-wd-meta"><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span>${wd.intent ? `<span>· ${escapeHtml(wd.intent)}</span>` : ""}</div>
           ${renderItemRows(wd.items, "Keine Teile gespeichert")}
           ${wd.reactionNote ? `<div class="cwm-muted" style="font-size:11px;">Feedback: ${escapeHtml(wd.reactionNote)}</div>` : ""}
           <div class="cwm-wd-acts">
@@ -281,7 +258,6 @@
       const uwCard = (u) => {
         const isWorn = curUwLower && String(u.name || "").toLowerCase() === curUwLower;
         return `<div class="cwm-wd-card uw${isWorn ? " worn" : ""}">
-          ${renderSwatchBar(u.items)}
           <div class="cwm-wd-top">
             <div class="cwm-wd-name">${escapeHtml(u.name)}</div>
             <span class="cwm-chip">${escapeHtml(u.type || "Set")}</span>
@@ -536,10 +512,6 @@
         const diagRoleLen = getCharField("roleInstruction").length;
         const diagInitLen = getCharField("initialMessages").length;
         pane = `<div class="cwm-card">
-          <div class="cwm-grid c2">
-            <button type="button" class="cwm-btn cwm-btn-sm ${o.smartChoices !== false ? "cwm-btn-on" : ""}" data-act="tog" data-k="smartChoices">Auswahl-Buttons: ${o.smartChoices !== false ? "AN" : "AUS"}</button>
-            <button type="button" class="cwm-btn cwm-btn-sm ${o.choicesAutoSend ? "cwm-btn-on" : ""}" data-act="tog" data-k="choicesAutoSend">Direkt senden: ${o.choicesAutoSend ? "AN" : "AUS"}</button>
-          </div>
           <div class="cwm-grid c3">
             <button type="button" class="cwm-btn cwm-btn-sm ${o.postChatDeltas ? "cwm-btn-on" : ""}" data-act="tog" data-k="postChatDeltas">Deltas: ${o.postChatDeltas ? "AN" : "AUS"}</button>
             <button type="button" class="cwm-btn cwm-btn-sm ${o.autoNpcEvents ? "cwm-btn-on" : ""}" data-act="tog" data-k="autoNpcEvents">NPCs: ${o.autoNpcEvents ? "AN" : "AUS"}</button>

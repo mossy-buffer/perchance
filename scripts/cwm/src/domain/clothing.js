@@ -90,6 +90,21 @@
     return /\b(thong|string|panties|briefs|knickers|boyshorts|hipsters|lingerie bottom)\b/i.test(`${item?.name || ""} ${item?.visual || ""}`);
   }
 
+  function getGarmentSlotInfo(item) {
+    if (isUnderwearItem(item)) {
+      if (isBraItem(item)) return { key: "bra", label: "BH", zone: "Oberkörper" };
+      if (isBottomUwItem(item)) return { key: "panty", label: "Slip", zone: "Hüfte" };
+      return { key: "bra", label: "Unterwäsche", zone: "Körper" };
+    }
+    const slot = classifyOuterSlot(item);
+    if (slot === "full") return { key: "full", label: "Einteiler", zone: "Ganzkörper" };
+    if (slot === "jacket") return { key: "jacket", label: "Überzieher", zone: "Oberkörper" };
+    if (slot === "upper") return { key: "upper", label: "Oberteil", zone: "Oberkörper" };
+    if (slot === "lower") return { key: "lower", label: "Unterteil", zone: "Beine" };
+    if (slot === "footwear") return { key: "footwear", label: "Schuhe/Socken", zone: "Füße" };
+    return { key: "other", label: "Accessoire", zone: "Detail" };
+  }
+
   function flattenStyleProfile(val) {
     if (typeof val === "string") { const s = val.trim(); return s === "[object Object]" ? "" : s; }
     if (Array.isArray(val)) return val.map(flattenStyleProfile).filter(Boolean).join(", ");
