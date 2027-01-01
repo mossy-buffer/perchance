@@ -173,9 +173,9 @@ JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Goi
 
   async function runGenerateUnderwear() {
     if (RUNTIME.isBootstrapping) return;
-    const { roleText } = getCharTexts();
+    const { roleText, initCleanText } = getCharTexts();
     const state = getState();
-    const focusedStyle = [state.clothing.styleProfile, extractStyleSection(roleText)].filter(Boolean).join("\n").slice(0, 900) || roleText.slice(0, 1200);
+    const focusedStyle = [state.clothing.styleProfile, extractStyleSection(roleText) || extractStyleSection(initCleanText)].filter(Boolean).join("\n").slice(0, 900) || roleText.slice(0, 1200);
     const styleCtx = `${focusedStyle}\n${roleText}`;
     const dislikesStr = state.clothing.dislikes.join(", ");
     RUNTIME.isBootstrapping = true; RUNTIME.busyText = "Step 5/5: Underwear sets…"; render(true);

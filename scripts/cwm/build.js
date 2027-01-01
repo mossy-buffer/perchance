@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.1 (Hidden-from-AI Bootstrap Config & BM25 Memory)
- * - Zero-Context Bootstrap Config: supports Wardrobe/Style, Dislikes, and Setting inside
- *   [SYSTEM; hiddenFrom=ai] initialMessages (including collapsible <details> blocks) so they
- *   consume 0 AI context tokens while keeping full CWM bootstrap fidelity
- * - Keeps all v7.5.0 features: BM25 Memory Archive (300 entries), Lorebook .txt Export,
- *   Shared Sessions, Allure & Context-Sorted Wardrobe, Bilingual DE/EN (zero dependencies).
+ * Perchance Character & World Manager 7.5.2 (Opening Relationship/Mood Bootstrap & Version Badge)
+ * - Opening Bootstrap: extracts realistic initial relationship (stage, trust, affection, attraction,
+ *   closeness, resentment) and mood/energy/inhibition from Description + Opening instead of defaults
+ * - Underwear Generator: adds hiddenFrom=ai initialMessages fallback matching wardrobe generator
+ * - UI Header: compact v7.5.2 version chip for instant live verification
+ * - Keeps all v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

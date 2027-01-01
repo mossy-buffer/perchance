@@ -1,16 +1,16 @@
 /**
- * Perchance Character & World Manager 7.5.1 (Hidden-from-AI Bootstrap Config & BM25 Memory)
- * - Zero-Context Bootstrap Config: supports Wardrobe/Style, Dislikes, and Setting inside
- *   [SYSTEM; hiddenFrom=ai] initialMessages (including collapsible <details> blocks) so they
- *   consume 0 AI context tokens while keeping full CWM bootstrap fidelity
- * - Keeps all v7.5.0 features: BM25 Memory Archive (300 entries), Lorebook .txt Export,
- *   Shared Sessions, Allure & Context-Sorted Wardrobe, Bilingual DE/EN (zero dependencies).
+ * Perchance Character & World Manager 7.5.2 (Opening Relationship/Mood Bootstrap & Version Badge)
+ * - Opening Bootstrap: extracts realistic initial relationship (stage, trust, affection, attraction,
+ *   closeness, resentment) and mood/energy/inhibition from Description + Opening instead of defaults
+ * - Underwear Generator: adds hiddenFrom=ai initialMessages fallback matching wardrobe generator
+ * - UI Header: compact v7.5.2 version chip for instant live verification
+ * - Keeps all v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.1";
+  const VERSION = "7.5.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -2762,7 +2762,7 @@ For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/leng
 Name: ${getCharName()} (User: ${u})
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
-JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);
+JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"relationship":{"stage":"hostile|distant|tense|neutral|casual-banter|close-bond|romantic-tension|partners","trust":18,"affection":8,"attraction":8,"closeness":5,"resentment":0},"mood":{"valence":0,"stress":20,"shyness":18,"energy":68,"fatigue":25,"tension":18,"inhibition":62},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);
       if (p) {
         if (isObj(p.worldTime)) {
           if (p.worldTime.year) state.world.time.year = clamp(p.worldTime.year, 1900, 2200);
@@ -2782,6 +2782,23 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
         if (isObj(p.proximity)) {
           if (p.proximity.description) state.world.proximity.description = String(p.proximity.description).slice(0, 140);
           for (const k of ["canSee", "canHear", "canTouch"]) if ([true, false, null].includes(p.proximity[k])) state.world.proximity[k] = p.proximity[k];
+        }
+        if (isObj(p.relationship)) {
+          if (REL_STAGES.includes(p.relationship.stage)) state.slow.relationship.stage = p.relationship.stage;
+          for (const k of ["trust", "affection", "attraction", "closeness", "resentment"]) {
+            if (Number.isFinite(Number(p.relationship[k]))) state.slow.relationship[k] = clamp(p.relationship[k], 0, 100);
+          }
+        }
+        if (isObj(p.mood)) {
+          if (Number.isFinite(Number(p.mood.valence))) state.fast.mood.valence = clamp(p.mood.valence, -100, 100);
+          if (Number.isFinite(Number(p.mood.stress))) state.fast.mood.stress = clamp(p.mood.stress, 0, 100);
+          if (Number.isFinite(Number(p.mood.shyness))) state.fast.mood.shyness = clamp(p.mood.shyness, 0, 100);
+          if (Number.isFinite(Number(p.mood.energy))) state.fast.phys.energy = clamp(p.mood.energy, 0, 100);
+          if (Number.isFinite(Number(p.mood.fatigue))) state.fast.phys.fatigue = clamp(p.mood.fatigue, 0, 100);
+          if (Number.isFinite(Number(p.mood.tension))) state.fast.phys.tension = clamp(p.mood.tension, 0, 100);
+          if (Number.isFinite(Number(p.mood.inhibition))) state.fast.taboo.inhibition = clamp(p.mood.inhibition, 0, 100);
+          state.fast.mood.primary = "";
+          state.fast.mood.primary = derivePrimaryMood(state);
         }
         if (isObj(p.outfit) && p.outfit.name) {
           const nm = String(p.outfit.name).trim().slice(0, 70);
@@ -3045,9 +3062,9 @@ JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Goi
 
   async function runGenerateUnderwear() {
     if (RUNTIME.isBootstrapping) return;
-    const { roleText } = getCharTexts();
+    const { roleText, initCleanText } = getCharTexts();
     const state = getState();
-    const focusedStyle = [state.clothing.styleProfile, extractStyleSection(roleText)].filter(Boolean).join("\n").slice(0, 900) || roleText.slice(0, 1200);
+    const focusedStyle = [state.clothing.styleProfile, extractStyleSection(roleText) || extractStyleSection(initCleanText)].filter(Boolean).join("\n").slice(0, 900) || roleText.slice(0, 1200);
     const styleCtx = `${focusedStyle}\n${roleText}`;
     const dislikesStr = state.clothing.dislikes.join(", ");
     RUNTIME.isBootstrapping = true; RUNTIME.busyText = "Step 5/5: Underwear sets…"; render(true);
@@ -3846,6 +3863,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       <div class="cwm-hdr">
         <div class="cwm-row">
           <span class="cwm-title">${escapeHtml(chName)}</span>
+          <span class="cwm-chip" style="font-size:10px;opacity:0.75;">v${escapeHtml(VERSION)}</span>
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
           <span class="cwm-chip">${escapeHtml(formatTime(w.time))}</span>
           <button type="button" class="cwm-chip cwm-chip-btn ${o.autoAnalyze ? "cwm-chip-on" : "cwm-chip-off"}" data-act="tog" data-k="autoAnalyze">Auto: ${o.autoAnalyze ? "ON" : "OFF"}</button>

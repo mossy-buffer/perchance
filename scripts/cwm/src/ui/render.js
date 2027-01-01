@@ -309,6 +309,7 @@
       <div class="cwm-hdr">
         <div class="cwm-row">
           <span class="cwm-title">${escapeHtml(chName)}</span>
+          <span class="cwm-chip" style="font-size:10px;opacity:0.75;">v${escapeHtml(VERSION)}</span>
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
           <span class="cwm-chip">${escapeHtml(formatTime(w.time))}</span>
           <button type="button" class="cwm-chip cwm-chip-btn ${o.autoAnalyze ? "cwm-chip-on" : "cwm-chip-off"}" data-act="tog" data-k="autoAnalyze">Auto: ${o.autoAnalyze ? "ON" : "OFF"}</button>
