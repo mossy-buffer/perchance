@@ -5,10 +5,57 @@
     const names = (items || []).map((i) => (typeof i === "string" ? i : (i?.name || i?.n || "")).trim()).filter(Boolean);
     return names.length ? `<ul style="margin:2px 0 2px 16px;padding:0;font-size:12px;color:#c9d1d9;">${names.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>` : `<div class="cwm-muted">${escapeHtml(empty)}</div>`;
   };
-  const itemSummary = (items, empty) => {
-    const names = (items || []).map((i) => (typeof i === "string" ? i : (i?.name || i?.n || "")).trim()).filter(Boolean);
-    return names.length ? escapeHtml(names.join(" · ")) : escapeHtml(empty);
-  };
+
+  const GARMENT_COLORS = [
+    [/burgundy|wine|maroon|bordeaux|weinrot/i, "#722f37"],
+    [/crimson|scarlet|ruby|\bred\b|\brot\b/i, "#c93b3b"],
+    [/blush|dusty\s*rose|pastel\s*pink|rosa/i, "#e8a0b4"],
+    [/pink|magenta|fuchsia/i, "#d95b96"],
+    [/plum|aubergine|violet|lila|violett/i, "#6d3f75"],
+    [/purple|lavender|lavendel/i, "#8f6cb8"],
+    [/navy|midnight\s*blue|dunkelblau|marine/i, "#1e3a5f"],
+    [/denim|indigo/i, "#3b5f8a"],
+    [/cobalt|sky|light\s*blue|baby\s*blue|hellblau|\bblue\b|\bblau\b/i, "#4a86c8"],
+    [/teal|turquoise|aqua|türkis/i, "#2e9ca0"],
+    [/emerald|forest|smaragd/i, "#1f6f54"],
+    [/olive|oliv|khaki/i, "#5e6e3e"],
+    [/sage|mint|green|grün/i, "#4e8c65"],
+    [/gold|mustard|amber|senf/i, "#c9972e"],
+    [/yellow|gelb|lemon/i, "#d9c24b"],
+    [/coral|peach|apricot|koralle/i, "#e07b64"],
+    [/orange|rust|terracotta/i, "#cc6633"],
+    [/espresso|chocolate|brown|braun|mocha|camel|taupe/i, "#6e4e37"],
+    [/beige|sand|tan|nude/i, "#c7b299"],
+    [/ivory|cream|ecru|creme|elfenbein/i, "#e6dfd1"],
+    [/white|weiß|weiss/i, "#eceff4"],
+    [/charcoal|anthrazit|slate|gunmetal/i, "#3d444d"],
+    [/heather\s*gr[ae]y|light\s*gr[ae]y|silver|silber|hellgrau/i, "#9aa3ad"],
+    [/gr[ae]y|grau/i, "#6e7681"],
+    [/black|schwarz/i, "#181c22"]
+  ];
+
+  function inferGarmentColor(item) {
+    const txt = `${typeof item === "string" ? item : `${item?.name || ""} ${item?.visual || ""}`}`;
+    for (const [rx, hex] of GARMENT_COLORS) if (rx.test(txt)) return hex;
+    return "#485260";
+  }
+
+  function renderItemRows(items, emptyText) {
+    const list = (items || []).filter((i) => (typeof i === "string" ? i : (i?.name || i?.n || "")).trim());
+    if (!list.length) return `<div class="cwm-muted">${escapeHtml(emptyText)}</div>`;
+    return `<div class="cwm-wd-item-list">${list.map((i) => {
+      const nm = typeof i === "string" ? i : (i.name || i.n || "");
+      const cond = (i && typeof i === "object" && i.condition && i.condition !== "Normal") ? ` <span class="cwm-muted">(${escapeHtml(i.condition)})</span>` : "";
+      const col = inferGarmentColor(i);
+      return `<div class="cwm-wd-item-row"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(nm)}${cond}</span></div>`;
+    }).join("")}</div>`;
+  }
+
+  function renderSwatchBar(items) {
+    const cols = (items || []).map(inferGarmentColor).filter(Boolean).slice(0, 6);
+    if (!cols.length) return "";
+    return `<div class="cwm-swatch-bar">${cols.map((c) => `<span style="background:${c};"></span>`).join("")}</div>`;
+  }
 
   const ICONS = {
     refresh: `<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5.5h-5.5"/></svg>`,
@@ -71,7 +118,7 @@
     let bodyHtml = "";
 
     if (tab === "now") {
-      // Unified 3-group taxonomy matching Stats tab 1:1
+      // Full German labels without truncation — unified 3-group model matching Stats tab 1:1
       bodyHtml = `
         <div class="cwm-row">
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
@@ -80,31 +127,31 @@
           <span class="cwm-chip">${escapeHtml(w.privacy)}</span>
         </div>
         <div class="cwm-grp-lbl">Beziehung</div>
-        <div class="cwm-grid c3">
-          ${tile("Vertr.", r.trust, r.trust, "slow.relationship.trust", "ok")}
-          ${tile("Zuneig.", r.affection, r.affection, "slow.relationship.affection", "ok")}
-          ${tile("Anzieh.", r.attraction, r.attraction, "slow.relationship.attraction", "love")}
+        <div class="cwm-grid c2">
+          ${tile("Vertrauen", r.trust, r.trust, "slow.relationship.trust", "ok")}
+          ${tile("Zuneigung", r.affection, r.affection, "slow.relationship.affection", "ok")}
+          ${tile("Anziehung", r.attraction, r.attraction, "slow.relationship.attraction", "love")}
           ${tile("Nähe", r.closeness, r.closeness, "slow.relationship.closeness", "")}
           ${tile("Groll", r.resentment, r.resentment, "slow.relationship.resentment", "bad")}
           ${tile("Stimmung", f.mood.primary, null, null, "")}
         </div>
         <div class="cwm-grp-lbl">Stimmung & Körper</div>
-        <div class="cwm-grid c4">
+        <div class="cwm-grid c2">
           ${tile("Laune", f.mood.valence, (f.mood.valence + 100) / 2, "fast.mood.valence", "")}
           ${tile("Stress", f.mood.stress, f.mood.stress, "fast.mood.stress", "warn")}
           ${tile("Frust", f.mood.frustration, f.mood.frustration, "fast.mood.frustration", "bad")}
           ${tile("Scham", f.mood.shyness, f.mood.shyness, "fast.mood.shyness", "love")}
           ${tile("Energie", f.phys.energy, f.phys.energy, "fast.phys.energy", "ok")}
-          ${tile("Müde", f.phys.fatigue, f.phys.fatigue, "fast.phys.fatigue", "warn")}
-          ${tile("Spann.", f.phys.tension, f.phys.tension, "fast.phys.tension", "warn")}
-          ${tile("Akku", f.agenda.socialBattery, f.agenda.socialBattery, "fast.agenda.socialBattery", "ok")}
+          ${tile("Müdigkeit", f.phys.fatigue, f.phys.fatigue, "fast.phys.fatigue", "warn")}
+          ${tile("Spannung", f.phys.tension, f.phys.tension, "fast.phys.tension", "warn")}
+          ${tile("Sozialer Akku", f.agenda.socialBattery, f.agenda.socialBattery, "fast.agenda.socialBattery", "ok")}
         </div>
-        <div class="cwm-grp-lbl">Intim & Tabu</div>
-        <div class="cwm-grid c3">
-          ${tile("Erreg.", f.intimacy.arousal, f.intimacy.arousal, "fast.intimacy.arousal", "love")}
-          ${tile("Verl.", f.intimacy.desire, f.intimacy.desire, "fast.intimacy.desire", "purp")}
-          ${tile("Hemm.", f.taboo.inhibition, f.taboo.inhibition, "fast.taboo.inhibition", "warn")}
-          ${tile("Konfl.", f.taboo.innerConflict, f.taboo.innerConflict, "fast.taboo.innerConflict", "warn")}
+        <div class="cwm-grp-lbl">Intim & Grenzen</div>
+        <div class="cwm-grid c2">
+          ${tile("Erregung", f.intimacy.arousal, f.intimacy.arousal, "fast.intimacy.arousal", "love")}
+          ${tile("Verlangen", f.intimacy.desire, f.intimacy.desire, "fast.intimacy.desire", "purp")}
+          ${tile("Hemmung", f.taboo.inhibition, f.taboo.inhibition, "fast.taboo.inhibition", "warn")}
+          ${tile("Konflikt", f.taboo.innerConflict, f.taboo.innerConflict, "fast.taboo.innerConflict", "warn")}
           ${tile("Schuld", f.taboo.guilt, f.taboo.guilt, "fast.taboo.guilt", "bad")}
           ${tile("Allure", curAllure, null, null, "")}
         </div>
@@ -116,7 +163,7 @@
             <span>Outfit</span><span>${escapeHtml(outerNames.join(", ") || "Unbekleidet")}</span>
             <span>Drunter</span><span>${escapeHtml(uwNames.join(", ") || s.clothing.activeUnderwearName || "Nichts")}</span>
             ${f.phys.bodyCondition.length ? `<span>Körper</span><span>${escapeHtml(f.phys.bodyCondition.join(", "))}</span>` : ""}
-            ${hasSes ? `<span>Session</span><span>${escapeHtml(ses.title)} (${escapeHtml(ses.type)}${ses.round ? ` r${ses.round}` : ""})</span>` : ""}
+            ${hasSes ? `<span>Session</span><span>${escapeHtml(ses.title)} (${escapeHtml(ses.type)}${ses.round ? ` Runde ${ses.round}` : ""})</span>` : ""}
             ${f.agenda.currentGoal ? `<span>Ziel</span><span>${escapeHtml(f.agenda.currentGoal)}</span>` : ""}
             ${f.openThreads.length ? `<span>Offen</span><span>${escapeHtml(f.openThreads.join(" · "))}</span>` : ""}
           </div>
@@ -124,8 +171,8 @@
         </div>
         <button type="button" class="cwm-btn cwm-btn-p" data-act="genImg" ${RUNTIME.isGeneratingImage ? "disabled" : ""}>${RUNTIME.isGeneratingImage ? "Bild wird erstellt…" : "Schnellbild"}</button>
         <div class="cwm-grid c4">
-          <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15m</button>
-          <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1h</button>
+          <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15 Min</button>
+          <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1 Std</button>
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="shortcut" data-v="shower">Dusche</button>
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="shortcut" data-v="sleep">Schlaf</button>
         </div>`;
@@ -143,7 +190,7 @@
         <button type="button" class="cwm-btn cwm-btn-sm ${p.locked ? "cwm-btn-p" : ""}" data-act="togPoseLock">Pose sperren: ${p.locked ? "AN" : "AUS"}</button>
         <div class="cwm-grid c3">
           <div><div class="cwm-lbl">Personen</div>${sel(SUBJECT_OPTIONS, p.subjects, `data-set="scene.pose.subjects"`)}</div>
-          <div><div class="cwm-lbl">Blick</div>${sel(ORIENTATION_OPTIONS, p.orientation, `data-set="scene.pose.orientation"`)}</div>
+          <div><div class="cwm-lbl">Blickrichtung</div>${sel(ORIENTATION_OPTIONS, p.orientation, `data-set="scene.pose.orientation"`)}</div>
           <div><div class="cwm-lbl">Winkel</div>${sel(ANGLE_OPTIONS, p.cameraAngle, `data-set="scene.pose.cameraAngle"`)}</div>
         </div>
         <textarea class="cwm-ta" data-set="scene.pose.poseDescription" placeholder="Pose-Beschreibung">${escapeHtml(p.poseDescription)}</textarea>
@@ -175,36 +222,38 @@
     } else if (tab === "style") {
       const sv = ["all", "outer", "under", "profile"].includes(RUNTIME.styleView) ? RUNTIME.styleView : "all";
 
-      // Unified hero card: all worn & removed pieces as clickable pills (subtle color distinction for underwear)
+      // Visual hero card with real color dots per active garment (outer & underwear subtly distinguished)
       const activePills = s.clothing.items.map((i) => {
         const uwCls = isUnderwearItem(i) ? " uw" : "";
         const offCls = i.status !== "worn" ? " off" : "";
-        return `<button type="button" class="cwm-item-chip${uwCls}${offCls}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen">${escapeHtml(i.name)}${i.condition !== "Normal" ? ` · ${escapeHtml(i.condition)}` : ""}</button>`;
+        const col = inferGarmentColor(i);
+        return `<button type="button" class="cwm-item-chip${uwCls}${offCls}" data-act="togCl" data-id="${i.id}" title="Antippen zum An-/Ausziehen"><span class="cwm-swatch-dot" style="background:${col};"></span><span>${escapeHtml(i.name)}${i.condition !== "Normal" ? ` · ${escapeHtml(i.condition)}` : ""}</span></button>`;
       }).join("");
 
       const heroCard = `
         <div class="cwm-card">
+          ${renderSwatchBar(s.clothing.items.filter((i) => i.status === "worn"))}
           <div class="cwm-row" style="justify-content:space-between;">
             <div class="cwm-row" style="gap:6px;">
               <span class="cwm-dot ${escapeHtml(curAllure)}"></span>
-              <strong style="font-size:14.5px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
+              <strong style="font-size:15px;">${escapeHtml(s.clothing.outfit.name || "Aktuelles Outfit")}</strong>
             </div>
             <span class="cwm-chip">${escapeHtml(s.clothing.outfit.intendedFor || "Alltag")} · ${escapeHtml(curAllure)}</span>
           </div>
           <div class="cwm-pill-row">${activePills || `<span class="cwm-muted">Keine Kleidungsstücke aktiv.</span>`}</div>
-          <div class="cwm-grid c4">
-            <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="clEdit">+ Teil</button>
-            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-p" data-act="saveWd">Speich.</button>
-            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="undress" data-v="outer">Auszieh.</button>
-            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="undress" data-v="all">Nackt</button>
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="clEdit">+ Teil hinzufügen</button>
+            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-p" data-act="saveWd">Als Outfit speichern</button>
+            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="undress" data-v="outer">Oberteile ausziehen</button>
+            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="undress" data-v="all">Alles ausziehen</button>
           </div>
           <details>
-            <summary class="cwm-muted" style="cursor:pointer;font-size:11.5px;">Outfit-Details bearbeiten</summary>
+            <summary class="cwm-muted" style="cursor:pointer;font-size:12px;">Outfit-Metadaten bearbeiten</summary>
             <div class="cwm-grid c2" style="margin-top:8px;">
               <div><div class="cwm-lbl">Name</div><input class="cwm-in" value="${escapeHtml(s.clothing.outfit.name)}" data-set="clothing.outfit.name"/></div>
               <div><div class="cwm-lbl">Allure</div>${sel(ALLURE_LEVELS, curAllure, `data-set="clothing.outfit.allure"`)}</div>
               <div><div class="cwm-lbl">Kategorie</div><input class="cwm-in" value="${escapeHtml(s.clothing.outfit.intendedFor)}" data-set="clothing.outfit.intendedFor"/></div>
-              <div><div class="cwm-lbl">Vibe</div><input class="cwm-in" value="${escapeHtml(s.clothing.outfit.intent)}" data-set="clothing.outfit.intent"/></div>
+              <div><div class="cwm-lbl">Vibe / Anlass</div><input class="cwm-in" value="${escapeHtml(s.clothing.outfit.intent)}" data-set="clothing.outfit.intent"/></div>
             </div>
           </details>
         </div>`;
@@ -213,14 +262,16 @@
         const al = inferOutfitAllure(wd, wd.items);
         const isWorn = curOutfitLower && String(wd.name || "").toLowerCase() === curOutfitLower;
         return `<div class="cwm-wd-card${isWorn ? " worn" : ""}">
+          ${renderSwatchBar(wd.items)}
           <div class="cwm-wd-top">
             <div class="cwm-wd-name">${escapeHtml(wd.name)}</div>
-            <button type="button" class="cwm-chip cwm-chip-btn ${["loved", "liked"].includes(wd.reaction) ? "cwm-chip-love" : (wd.reaction === "disliked" ? "cwm-chip-limit" : "")}" style="min-height:22px;padding:1px 6px;font-size:10px;" data-act="cycleWdReact" data-id="${wd.id}">${escapeHtml(wd.reaction || "★")}</button>
+            <button type="button" class="cwm-chip cwm-chip-btn ${["loved", "liked"].includes(wd.reaction) ? "cwm-chip-love" : (wd.reaction === "disliked" ? "cwm-chip-limit" : "")}" style="min-height:26px;padding:2px 8px;font-size:11px;" data-act="cycleWdReact" data-id="${wd.id}">${escapeHtml(wd.reaction || "Bewerten")}</button>
           </div>
-          <div class="cwm-wd-meta"><span class="cwm-dot ${escapeHtml(al)}"></span><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span></div>
-          <div class="cwm-wd-items">${itemSummary(wd.items, "Leer")}</div>
+          <div class="cwm-wd-meta"><span class="cwm-dot ${escapeHtml(al)}"></span><span>${escapeHtml(al)}</span><span>· ${escapeHtml(wd.intendedFor)}</span>${wd.intent ? `<span>· ${escapeHtml(wd.intent)}</span>` : ""}</div>
+          ${renderItemRows(wd.items, "Keine Teile gespeichert")}
+          ${wd.reactionNote ? `<div class="cwm-muted" style="font-size:11px;">Feedback: ${escapeHtml(wd.reactionNote)}</div>` : ""}
           <div class="cwm-wd-acts">
-            <button type="button" class="cwm-btn cwm-btn-sm ${isWorn ? "cwm-btn-on" : "cwm-btn-p"}" style="flex:1;" data-act="wearWd" data-id="${wd.id}">${isWorn ? "Aktiv" : "Tragen"}</button>
+            <button type="button" class="cwm-btn cwm-btn-sm ${isWorn ? "cwm-btn-on" : "cwm-btn-p"}" style="flex:1;" data-act="wearWd" data-id="${wd.id}">${isWorn ? "Aktiv" : "Anziehen"}</button>
             <button type="button" class="cwm-wd-icon" data-act="modal" data-m="wdEdit" data-id="${wd.id}" title="Bearbeiten">${ICONS.edit}</button>
             <button type="button" class="cwm-wd-icon d" data-act="delWd" data-id="${wd.id}" title="Löschen">${ICONS.trash}</button>
           </div>
@@ -230,11 +281,14 @@
       const uwCard = (u) => {
         const isWorn = curUwLower && String(u.name || "").toLowerCase() === curUwLower;
         return `<div class="cwm-wd-card uw${isWorn ? " worn" : ""}">
-          <div class="cwm-wd-top"><div class="cwm-wd-name">${escapeHtml(u.name)}</div></div>
-          <div class="cwm-wd-meta"><span class="cwm-dot bold"></span><span>${escapeHtml(u.type || "Set")}</span></div>
-          <div class="cwm-wd-items">${itemSummary(u.items, "Ohne")}</div>
+          ${renderSwatchBar(u.items)}
+          <div class="cwm-wd-top">
+            <div class="cwm-wd-name">${escapeHtml(u.name)}</div>
+            <span class="cwm-chip">${escapeHtml(u.type || "Set")}</span>
+          </div>
+          ${renderItemRows(u.items, "Ohne (Commando)")}
           <div class="cwm-wd-acts">
-            <button type="button" class="cwm-btn cwm-btn-sm ${isWorn ? "cwm-btn-on" : "cwm-btn-p"}" style="flex:1;" data-act="wearUw" data-id="${u.id}">${isWorn ? "Aktiv" : "Tragen"}</button>
+            <button type="button" class="cwm-btn cwm-btn-sm ${isWorn ? "cwm-btn-on" : "cwm-btn-p"}" style="flex:1;" data-act="wearUw" data-id="${u.id}">${isWorn ? "Aktiv" : "Anziehen"}</button>
             <button type="button" class="cwm-wd-icon" data-act="modal" data-m="uwEdit" data-id="${u.id}" title="Bearbeiten">${ICONS.edit}</button>
             <button type="button" class="cwm-wd-icon d" data-act="delUw" data-id="${u.id}" title="Löschen">${ICONS.trash}</button>
           </div>
@@ -247,33 +301,33 @@
           <div class="cwm-row" style="justify-content:space-between;">
             <span class="cwm-grp-lbl">Outfits (${s.clothing.wardrobe.length})</span>
             <div class="cwm-row">
-              <button type="button" class="cwm-chip cwm-chip-btn" data-act="genWd" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen (12)</button>
+              <button type="button" class="cwm-chip cwm-chip-btn" data-act="genWd" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Generieren (12)</button>
               <button type="button" class="cwm-chip cwm-chip-btn" data-act="modal" data-m="wdEdit">+ Neu</button>
-              <button type="button" class="cwm-chip cwm-chip-btn cwm-chip-limit" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Trim Bold</button>
+              <button type="button" class="cwm-chip cwm-chip-btn cwm-chip-limit" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Bold aussortieren</button>
             </div>
           </div>
           ${s.clothing.wardrobe.length
-            ? `<div class="cwm-wd-grid">${s.clothing.wardrobe.map(wdCard).join("")}</div>`
+            ? `<div class="cwm-wd-list">${s.clothing.wardrobe.map(wdCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Outfits gespeichert.</div>`}`;
       }
       if (sv === "all" || sv === "under") {
         listHtml += `
           <div class="cwm-row" style="justify-content:space-between;margin-top:${sv === "all" ? "4px" : "0"};">
-            <span class="cwm-grp-lbl">Drunter (${s.clothing.underwearSets.length})</span>
+            <span class="cwm-grp-lbl">Unterwäsche (${s.clothing.underwearSets.length})</span>
             <div class="cwm-row">
-              <button type="button" class="cwm-chip cwm-chip-btn" data-act="genUw" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen (6)</button>
+              <button type="button" class="cwm-chip cwm-chip-btn" data-act="genUw" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Generieren (6)</button>
               <button type="button" class="cwm-chip cwm-chip-btn" data-act="modal" data-m="uwEdit">+ Neu</button>
             </div>
           </div>
           ${s.clothing.underwearSets.length
-            ? `<div class="cwm-wd-grid">${s.clothing.underwearSets.map(uwCard).join("")}</div>`
+            ? `<div class="cwm-wd-list">${s.clothing.underwearSets.map(uwCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Unterwäsche-Sets.</div>`}`;
       }
       if (sv === "outer" || sv === "all") {
         listHtml += `
           <div class="cwm-row">
             <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Neues Outfit beschreiben…"/>
-            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>+ Gen</button>
+            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Generieren</button>
           </div>`;
       }
       if (sv === "profile") {
@@ -289,7 +343,7 @@
             <input class="cwm-in" value="${escapeHtml((s.clothing.dislikes || []).join(", "))}" data-csv="clothing.dislikes" placeholder="z.B. slacks, mom jeans"/>
             <div class="cwm-grid c2">
               <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="clrWd">Outfits leeren</button>
-              <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="clrUw">Drunter leeren</button>
+              <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="clrUw">Unterwäsche leeren</button>
             </div>
             ${s.clothing.lastPlan.length ? `<details class="cwm-card-sub"><summary class="cwm-muted" style="cursor:pointer;">Letzter Plan (${s.clothing.lastPlan.length})</summary><pre class="cwm-pre" style="margin-top:6px;">${escapeHtml(s.clothing.lastPlan.map((l, idx) => `${idx + 1}. ${l}`).join("\n"))}</pre></details>` : ""}
           </div>`;
@@ -316,7 +370,7 @@
             ${slider("fast.phys.energy", "Energie", f.phys.energy)}
             ${slider("fast.phys.fatigue", "Müdigkeit", f.phys.fatigue)}
             ${slider("fast.phys.tension", "Spannung", f.phys.tension)}
-            ${slider("fast.agenda.socialBattery", "Soz. Akku", f.agenda.socialBattery)}
+            ${slider("fast.agenda.socialBattery", "Sozialer Akku", f.agenda.socialBattery)}
           </div>
         </div>`;
       } else if (stv === "rel") {
@@ -343,6 +397,7 @@
         </div>`;
       } else {
         pane = `<div class="cwm-card">
+          <div class="cwm-muted">Hemmung, Konflikt und Schuld wirken nicht nur bei Intimität, sondern auch bei gewagten Outfits, geteilten Räumen und Spielen.</div>
           <div class="cwm-grid c2">
             ${slider("fast.intimacy.arousal", "Erregung", f.intimacy.arousal)}
             ${slider("fast.intimacy.desire", "Verlangen", f.intimacy.desire)}
@@ -353,11 +408,11 @@
           <div class="cwm-card-sub">
             <div class="cwm-row" style="justify-content:space-between;">
               <span class="cwm-lbl">Profil & Größe</span>
-              <span id="cwm-size-tier-chip" class="cwm-chip ${sizeTier === "extreme" ? "cwm-chip-limit" : (sizeTier === "large" ? "cwm-chip-stage" : "")}">Tier: ${escapeHtml(sizeTier.toUpperCase())}</span>
+              <span id="cwm-size-tier-chip" class="cwm-chip ${sizeTier === "extreme" ? "cwm-chip-limit" : (sizeTier === "large" ? "cwm-chip-stage" : "")}">Stufe: ${escapeHtml(sizeTier.toUpperCase())}</span>
             </div>
             <div class="cwm-grid c3">
               <div><div class="cwm-lbl">Erfahrung</div>${sel(EXP_LEVELS, pi.experienceLevel, `data-set="profile.intimacy.experienceLevel"`)}</div>
-              <div><div class="cwm-lbl">Tabu</div>${sel(TABOO_LEVELS, pi.tabooLevel, `data-set="profile.intimacy.tabooLevel"`)}</div>
+              <div><div class="cwm-lbl">Tabu-Grad</div>${sel(TABOO_LEVELS, pi.tabooLevel, `data-set="profile.intimacy.tabooLevel"`)}</div>
               <div><div class="cwm-lbl">Größe</div>${sel(SIZE_IMPACTS, pi.sizeImpact, `data-set="profile.intimacy.sizeImpact"`)}</div>
             </div>
             <div class="cwm-grid c2">
@@ -373,18 +428,18 @@
             <input class="cwm-in" value="${escapeHtml(pi.roleDynamics.outerPersona)}" data-set="profile.intimacy.roleDynamics.outerPersona" placeholder="Äußere Rolle"/>
             <input class="cwm-in" value="${escapeHtml(pi.roleDynamics.naturalTendency)}" data-set="profile.intimacy.roleDynamics.naturalTendency" placeholder="Natürliche Tendenz"/>
           </div>
-          <input class="cwm-in" value="${escapeHtml(s.profile.kinkPrompt)}" data-set="profile.kinkPrompt" placeholder="Optionaler Hinweis für Gen Intimacy"/>
+          <input class="cwm-in" value="${escapeHtml(s.profile.kinkPrompt)}" data-set="profile.kinkPrompt" placeholder="Optionaler Hinweis für die Generierung"/>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-p" data-act="modal" data-m="prefEdit">+ Vorliebe / Limit</button>
-            <button type="button" class="cwm-btn" data-act="genInt" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Intimacy</button>
+            <button type="button" class="cwm-btn" data-act="genInt" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Vorlieben generieren</button>
           </div>
           <div class="cwm-wd-grid">
-            ${pi.preferences.map((pr) => `<div class="cwm-wd-card"><div class="cwm-wd-top"><div class="cwm-wd-name">${escapeHtml(pr.label)}</div><button type="button" class="cwm-chip cwm-chip-btn ${["love", "like"].includes(pr.rating) ? "cwm-chip-love" : (pr.rating === "hard_limit" ? "cwm-chip-limit" : "")}" style="min-height:22px;padding:1px 6px;font-size:10px;" data-act="cyclePref" data-id="${pr.id}">${escapeHtml(pr.rating)}</button></div>${pr.note ? `<div class="cwm-wd-items">${escapeHtml(pr.note)}</div>` : ""}<div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon d" data-act="delPref" data-id="${pr.id}">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted" style="grid-column:span 2;">Noch keine Vorlieben.</div>`}
+            ${pi.preferences.map((pr) => `<div class="cwm-wd-card"><div class="cwm-wd-top"><div class="cwm-wd-name">${escapeHtml(pr.label)}</div><button type="button" class="cwm-chip cwm-chip-btn ${["love", "like"].includes(pr.rating) ? "cwm-chip-love" : (pr.rating === "hard_limit" ? "cwm-chip-limit" : "")}" style="min-height:24px;padding:1px 7px;font-size:10.5px;" data-act="cyclePref" data-id="${pr.id}">${escapeHtml(pr.rating)}</button></div>${pr.note ? `<div class="cwm-muted" style="font-size:11.5px;">${escapeHtml(pr.note)}</div>` : ""}<div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon d" data-act="delPref" data-id="${pr.id}" title="Löschen">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted" style="grid-column:span 2;">Noch keine Vorlieben.</div>`}
           </div>
         </div>`;
       }
       bodyHtml = `
-        ${segBar("statsView", stv, [["mood", "Stimmung"], ["rel", "Beziehung"], ["intim", "Intim & Tabu"]], "s3")}
+        ${segBar("statsView", stv, [["mood", "Stimmung"], ["rel", "Beziehung"], ["intim", "Intim & Grenzen"]], "s3")}
         ${pane}`;
     } else {
       const mv = ["world", "session", "npcs", "memory", "profile", "sys"].includes(RUNTIME.moreView) ? RUNTIME.moreView : "world";
@@ -404,9 +459,9 @@
             <input class="cwm-in" type="time" value="${formatClock(w.time)}" data-clock="1"/>
           </div>
           <div class="cwm-grid c3">
-            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15m</button>
-            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1h</button>
-            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="1440">+1d</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15 Min</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1 Std</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="1440">+1 Tag</button>
           </div>
           <div class="cwm-lbl">Privatsphäre</div>
           <div class="cwm-pill-row">${PRIVACY_LEVELS.map((lv) => `<button type="button" class="cwm-chip cwm-chip-btn ${w.privacy === lv ? "cwm-chip-mood" : ""}" data-act="setVal" data-k="world.privacy" data-v="${lv}">${lv}</button>`).join("")}</div>
@@ -444,20 +499,20 @@
           <div class="cwm-lbl">Offene Fäden (max 3)</div>
           <input class="cwm-in" value="${escapeHtml(f.openThreads.join(", "))}" data-csv="fast.openThreads"/>
           <div class="cwm-row" style="justify-content:space-between;"><span class="cwm-lbl">Zeitplan (${f.agenda.schedule.length})</span><button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="schEdit">+ Termin</button></div>
-          ${f.agenda.schedule.map((sc) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><strong>${escapeHtml(sc.time)} — ${escapeHtml(sc.title)}</strong><span class="cwm-chip">${escapeHtml(sc.status)}</span></div><div class="cwm-row"><button type="button" class="cwm-btn cwm-btn-sm" data-act="togSch" data-id="${sc.id}">${sc.status === "pending" ? "Erledigt" : "Öffnen"}</button><button type="button" class="cwm-wd-icon" data-act="modal" data-m="schEdit" data-id="${sc.id}">${ICONS.edit}</button><button type="button" class="cwm-wd-icon d" data-act="delSch" data-id="${sc.id}">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Keine Termine.</div>`}
+          ${f.agenda.schedule.map((sc) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><strong>${escapeHtml(sc.time)} — ${escapeHtml(sc.title)}</strong><span class="cwm-chip">${escapeHtml(sc.status)}</span></div><div class="cwm-row"><button type="button" class="cwm-btn cwm-btn-sm" data-act="togSch" data-id="${sc.id}">${sc.status === "pending" ? "Erledigt" : "Öffnen"}</button><button type="button" class="cwm-wd-icon" data-act="modal" data-m="schEdit" data-id="${sc.id}" title="Bearbeiten">${ICONS.edit}</button><button type="button" class="cwm-wd-icon d" data-act="delSch" data-id="${sc.id}" title="Löschen">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Keine Termine.</div>`}
         </div>`;
       } else if (mv === "npcs") {
         pane = `<div class="cwm-card">
           <div class="cwm-grid c2"><button type="button" class="cwm-btn" data-act="modal" data-m="npcEdit">+ NPC</button><button type="button" class="cwm-btn cwm-btn-p" data-act="npcPing">Ping auslösen</button></div>
-          ${w.npcs.map((n) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><strong>${escapeHtml(n.name)}</strong><span class="cwm-chip">${escapeHtml(n.location)}</span></div><div class="cwm-muted">${escapeHtml(n.relation)} · ${escapeHtml(n.status)}</div><div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon" data-act="modal" data-m="npcEdit" data-id="${n.id}">${ICONS.edit}</button><button type="button" class="cwm-wd-icon d" data-act="delNpc" data-id="${n.id}">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Noch keine NPCs.</div>`}
+          ${w.npcs.map((n) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><strong>${escapeHtml(n.name)}</strong><span class="cwm-chip">${escapeHtml(n.location)}</span></div><div class="cwm-muted">${escapeHtml(n.relation)} · ${escapeHtml(n.status)}</div><div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon" data-act="modal" data-m="npcEdit" data-id="${n.id}" title="Bearbeiten">${ICONS.edit}</button><button type="button" class="cwm-wd-icon d" data-act="delNpc" data-id="${n.id}" title="Löschen">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Noch keine NPCs.</div>`}
         </div>`;
       } else if (mv === "memory") {
         pane = `<div class="cwm-card">
           <div class="cwm-lbl">Zusammenfassung</div>
           <textarea class="cwm-ta" data-set="memory.summary">${escapeHtml(s.memory.summary)}</textarea>
-          <div class="cwm-grid c2"><button type="button" class="cwm-btn cwm-btn-sm" data-act="summarizeNow">Jetzt fassen</button><button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="clearLog">Log leeren</button></div>
+          <div class="cwm-grid c2"><button type="button" class="cwm-btn cwm-btn-sm" data-act="summarizeNow">Jetzt zusammenfassen</button><button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="clearLog">Log leeren</button></div>
           <div class="cwm-row" style="justify-content:space-between;"><span class="cwm-lbl">Archiv: ${(s.memory.archive || []).length}/${MAX_ARCHIVE_ENTRIES}</span><div class="cwm-row"><button type="button" class="cwm-btn cwm-btn-sm cwm-btn-p" data-act="modal" data-m="memAdd">+ Eintrag</button><button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="loreExport">Lorebook .txt</button></div></div>
-          ${(s.memory.archive || []).slice(-6).reverse().map((m) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><span class="cwm-lbl">${escapeHtml(m.time || "")}</span><span class="cwm-chip">P${escapeHtml(m.importance || 2)}</span></div><div class="cwm-muted">${escapeHtml(m.text)}</div><div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon d" data-act="delMem" data-id="${m.id}">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Noch keine archivierten Fakten.</div>`}
+          ${(s.memory.archive || []).slice(-6).reverse().map((m) => `<div class="cwm-card-sub"><div class="cwm-row" style="justify-content:space-between;"><span class="cwm-lbl">${escapeHtml(m.time || "")}</span><span class="cwm-chip">P${escapeHtml(m.importance || 2)}</span></div><div class="cwm-muted">${escapeHtml(m.text)}</div><div class="cwm-wd-acts"><button type="button" class="cwm-wd-icon d" data-act="delMem" data-id="${m.id}" title="Löschen">${ICONS.trash}</button></div></div>`).join("") || `<div class="cwm-muted">Noch keine archivierten Fakten.</div>`}
           <div class="cwm-lbl">Snapshots: ${s.snapshots.length}/${MAX_SNAPSHOTS}</div>
           ${s.memory.events.slice(-10).reverse().map((e) => `<div class="cwm-card-sub"><div class="cwm-lbl">${escapeHtml(e.time)}</div><div class="cwm-muted">${escapeHtml(e.text)}</div></div>`).join("") || `<div class="cwm-muted">Noch keine Events.</div>`}
         </div>`;
@@ -481,19 +536,23 @@
         const diagRoleLen = getCharField("roleInstruction").length;
         const diagInitLen = getCharField("initialMessages").length;
         pane = `<div class="cwm-card">
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-sm ${o.smartChoices !== false ? "cwm-btn-on" : ""}" data-act="tog" data-k="smartChoices">Auswahl-Buttons: ${o.smartChoices !== false ? "AN" : "AUS"}</button>
+            <button type="button" class="cwm-btn cwm-btn-sm ${o.choicesAutoSend ? "cwm-btn-on" : ""}" data-act="tog" data-k="choicesAutoSend">Direkt senden: ${o.choicesAutoSend ? "AN" : "AUS"}</button>
+          </div>
           <div class="cwm-grid c3">
             <button type="button" class="cwm-btn cwm-btn-sm ${o.postChatDeltas ? "cwm-btn-on" : ""}" data-act="tog" data-k="postChatDeltas">Deltas: ${o.postChatDeltas ? "AN" : "AUS"}</button>
             <button type="button" class="cwm-btn cwm-btn-sm ${o.autoNpcEvents ? "cwm-btn-on" : ""}" data-act="tog" data-k="autoNpcEvents">NPCs: ${o.autoNpcEvents ? "AN" : "AUS"}</button>
-            <button type="button" class="cwm-btn cwm-btn-sm ${o.antiGodmode ? "cwm-btn-on" : ""}" data-act="tog" data-k="antiGodmode">No-GM: ${o.antiGodmode ? "AN" : "AUS"}</button>
+            <button type="button" class="cwm-btn cwm-btn-sm ${o.antiGodmode ? "cwm-btn-on" : ""}" data-act="tog" data-k="antiGodmode">Kein GM: ${o.antiGodmode ? "AN" : "AUS"}</button>
           </div>
           <div class="cwm-grid c2">
-            <button type="button" class="cwm-btn cwm-btn-sm" data-act="syncOpen" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Start neu sync.</button>
-            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Komplett Re-Boot" : "Bootstrap All"}</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="syncOpen" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Start neu einlesen</button>
+            <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Komplett Re-Boot" : "Alles einrichten"}</button>
           </div>
           <button type="button" class="cwm-btn cwm-btn-p" data-act="modal" data-m="importExport">Backup / Import JSON</button>
           <div class="cwm-card-sub">
             <div class="cwm-lbl">Diagnose</div>
-            <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Turn: ${s.meta.turnCounter}</div>
+            <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Zug: ${s.meta.turnCounter}</div>
             <div class="cwm-muted">roleInstruction: ${diagRoleLen} · initialMessages: ${diagInitLen} · dislikes: ${s.clothing.dislikes.length}</div>
             <div class="cwm-muted">lastBootstrapError: ${escapeHtml(RUNTIME.lastBootstrapError)}</div>
           </div>
@@ -512,7 +571,7 @@
         <div class="cwm-hdr-top">
           <div class="cwm-hdr-id">
             <span class="cwm-title">${escapeHtml(chName)}</span>
-            <span class="cwm-hdr-sub">v${escapeHtml(VERSION)} · T${s.meta.turnCounter}</span>
+            <span class="cwm-hdr-sub">v${escapeHtml(VERSION)} · Zug ${s.meta.turnCounter}</span>
           </div>
           <div class="cwm-hdr-acts">
             <button type="button" class="cwm-chip cwm-chip-btn ${o.autoAnalyze ? "cwm-chip-on" : "cwm-chip-off"}" data-act="tog" data-k="autoAnalyze">Auto</button>

@@ -107,12 +107,16 @@
       .cwm-item-chip.uw{background:rgba(247,120,186,0.1);border-color:rgba(247,120,186,0.35);color:#f9b4d4;}
       .cwm-item-chip.off{opacity:.48;text-decoration:line-through;}
       .cwm-wd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
-      .cwm-wd-card{background:#131922;border:1px solid #222c3a;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px;min-width:0;}
-      .cwm-wd-card.uw{border-color:rgba(247,120,186,0.28);}
+      .cwm-wd-list{display:flex;flex-direction:column;gap:8px;}
+      .cwm-wd-card{background:#131922;border:1px solid #222c3a;border-radius:11px;padding:10px 11px;display:flex;flex-direction:column;gap:7px;min-width:0;}
+      .cwm-wd-card.uw{border-color:rgba(247,120,186,0.3);}
       .cwm-wd-card.worn{border-color:#448aff;background:rgba(35,116,242,0.08);}
-      .cwm-wd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;}
-      .cwm-wd-name{font-size:12.5px;font-weight:700;color:#f0f6fc;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
-      .cwm-wd-meta{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:10.5px;color:#8b949e;}
+      .cwm-swatch-bar{display:flex;height:5px;border-radius:999px;overflow:hidden;gap:2px;background:#1d2530;}
+      .cwm-swatch-bar>span{flex:1;display:block;border-radius:999px;}
+      .cwm-swatch-dot{width:9px;height:9px;border-radius:999px;flex-shrink:0;border:1px solid rgba(255,255,255,0.22);display:inline-block;}
+      .cwm-wd-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;}
+      .cwm-wd-name{font-size:13.5px;font-weight:700;color:#f0f6fc;line-height:1.25;}
+      .cwm-wd-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#8b949e;}
       .cwm-dot{width:7px;height:7px;border-radius:999px;flex-shrink:0;background:#8b949e;}
       .cwm-dot.modest{background:#58a6ff;}
       .cwm-dot.casual{background:#3fb950;}
@@ -120,11 +124,13 @@
       .cwm-dot.bold{background:#f778ba;}
       .cwm-dot.revealing{background:#f85149;}
       .cwm-wd-items{font-size:11px;color:#9eaab8;line-height:1.3;flex:1;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
-      .cwm-wd-acts{display:flex;gap:4px;align-items:center;margin-top:auto;}
-      .cwm-wd-acts .cwm-btn-sm{min-height:30px;padding:3px 7px;font-size:11px;}
-      .cwm-wd-icon{min-width:30px;height:30px;padding:0;border-radius:7px;border:1px solid #2c3643;background:#1c2430;color:#c9d1d9;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+      .cwm-wd-item-list{display:flex;flex-direction:column;gap:4px;}
+      .cwm-wd-item-row{display:flex;align-items:center;gap:7px;font-size:12px;color:#dbe2ea;background:#0d1218;border:1px solid #1e2631;border-radius:7px;padding:4px 8px;line-height:1.3;}
+      .cwm-wd-acts{display:flex;gap:5px;align-items:center;margin-top:2px;}
+      .cwm-wd-acts .cwm-btn-sm{min-height:34px;padding:4px 10px;font-size:12px;}
+      .cwm-wd-icon{min-width:34px;height:34px;padding:0;border-radius:8px;border:1px solid #2c3643;background:#1c2430;color:#c9d1d9;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
       .cwm-wd-icon.d{background:rgba(248,81,73,0.1);border-color:rgba(248,81,73,0.4);color:#ffa198;}
-      .cwm-wd-icon svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;}
+      .cwm-wd-icon svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;}
       .cwm-menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
       .cwm-menu-tile{appearance:none;border:1px solid #222c3a;background:#131922;color:#c9d1d9;border-radius:10px;padding:8px 6px;min-height:54px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;}
       .cwm-menu-tile.active{border-color:#448aff;background:rgba(35,116,242,0.14);color:#f0f6fc;}

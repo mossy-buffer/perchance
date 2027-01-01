@@ -1,4 +1,4 @@
-  const VERSION = "7.7.0";
+  const VERSION = "7.7.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -111,7 +111,9 @@
         autoImageMode: "off",
         postChatDeltas: true,
         autoNpcEvents: true,
-        antiGodmode: false
+        antiGodmode: false,
+        smartChoices: true,
+        choicesAutoSend: false
       }
     },
     profile: {

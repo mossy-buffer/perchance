@@ -138,6 +138,7 @@ RULES:
 - If ${chName} drops/cancels a plan in [NEW], set goalUpdate:"clear", scheduleUpdates status:"skipped", and threadsResolve.
 - SHARED SESSION: for any shared plan, game, turn-based activity, showcase/comparison, or outing, use "session":{"type":"activity|game|showcase|outing","title":"","phase":"planning|active|paused","turn":"user|character|both","nextRound":true,"rules":"","addHistory":["short item done"],"note":"","end":false}. Omit if none; set "end":true when finished/dropped.
 - OUTFIT FEEDBACK: if ${uName} clearly rates or reacts to an outfit, set "outfitReaction":{"outfit":"name","reaction":"loved|liked|neutral|teased|disliked","note":"short reason"}.
+- QUICK CHOICES: ONLY if ${chName}'s latest reply asks a direct question, offers a choice/decision, or invites a turn (e.g. truth/dare, shopping/try-on, yes/no, activity choice), include "choices":["short reply 1","short reply 2"] (2-4 concise replies matching chat language). Otherwise omit "choices".
 - UNDRESS / CLOTHING (NEVER miss an outfit change, removal, putting something on, or wet/disheveled state in [NEW]!):
   - Bulk strip: "undress":"outer"|"underwear"|"all".
   - Individual removal: "removeItems":["item1","item2"] using short names from worn.
@@ -150,7 +151,7 @@ ${ctxMsgs.length ? `[CONTEXT — REFERENCE ONLY]\n${ctxMsgs.map(fmt).join("\n\n"
 ${newMsgs.map(fmt).join("\n\n")}
 
 Allowed keys (omit unchanged!):
-{"timeAdvanceMins":2,"tone":"warm|playful|relaxed|neutral|flustered|hesitant|conflicted|awkward|guarded|tired|tense|hurt|hostile|apologetic","userState":"happy|teasing|hurt|sad|angry|apologetic|flirty|pushy","conflictShift":"softened|escalated|resolved","hesitation":"mild|strong|pulled_back","effort":"moderate|high","intimacyLevel":"subtle|teasing|physical|intense","tabooMoment":"mild|strong","afterglow":true,"sawUserIntimate":true,"trustEvent":"slight_gain|big_gain|slight_loss|betrayal","bodyCondition":["wet|sweaty|flushed|messy hair|clear"],"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":""},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"pose":{"shot":"","orientation":"","cameraAngle":"","poseDescription":""},"undress":"outer|underwear|all","removeItems":[],"wearWardrobe":"","wearUnderwear":"","outfitName":"","clothingUpdates":[],"outfitReaction":{"outfit":"","reaction":"","note":""},"session":{"type":"","title":"","phase":"","turn":"","nextRound":true,"rules":"","addHistory":[],"note":"","end":false},"goalUpdate":"clear|new goal","scheduleUpdates":[],"activityUpdates":[],"threadsResolve":[],"threadsAdd":[],"npcUpdates":[{"name":"","relation":"","location":"","status":""}],"memoryCandidate":"","milestone":"","newTrait":"","newHabit":"","newPref":"","sceneFocus":""}`;
+{"timeAdvanceMins":2,"tone":"warm|playful|relaxed|neutral|flustered|hesitant|conflicted|awkward|guarded|tired|tense|hurt|hostile|apologetic","userState":"happy|teasing|hurt|sad|angry|apologetic|flirty|pushy","conflictShift":"softened|escalated|resolved","hesitation":"mild|strong|pulled_back","effort":"moderate|high","intimacyLevel":"subtle|teasing|physical|intense","tabooMoment":"mild|strong","afterglow":true,"sawUserIntimate":true,"trustEvent":"slight_gain|big_gain|slight_loss|betrayal","bodyCondition":["wet|sweaty|flushed|messy hair|clear"],"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":""},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"pose":{"shot":"","orientation":"","cameraAngle":"","poseDescription":""},"undress":"outer|underwear|all","removeItems":[],"wearWardrobe":"","wearUnderwear":"","outfitName":"","clothingUpdates":[],"outfitReaction":{"outfit":"","reaction":"","note":""},"choices":[],"session":{"type":"","title":"","phase":"","turn":"","nextRound":true,"rules":"","addHistory":[],"note":"","end":false},"goalUpdate":"clear|new goal","scheduleUpdates":[],"activityUpdates":[],"threadsResolve":[],"threadsAdd":[],"npcUpdates":[{"name":"","relation":"","location":"","status":""}],"memoryCandidate":"","milestone":"","newTrait":"","newHabit":"","newPref":"","sceneFocus":""}`;
 
       let { raw: rawRes, data: facts } = await generateJson(prompt, false);
       if (!facts && rawRes) facts = extractJson(rawRes, true);
@@ -169,6 +170,7 @@ Allowed keys (omit unchanged!):
       const prevSnap = state.snapshots.length ? state.snapshots[state.snapshots.length - 1].state : captureSnapshotPayload(state);
       state.meta.turnCounter++;
       const { mins, stageChange } = applyFactsToState(state, facts);
+      if (isNewAiReply) syncShortcutButtons(state, facts.choices);
 
       const postSig = msgSig(msgs[msgs.length - 1], msgs.length);
       pushSnapshot(state, postSig, msgs.length);

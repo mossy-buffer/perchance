@@ -130,3 +130,41 @@
       oc.thread.messages.push({ author: "system", content: String(content), hiddenFrom: ["user"], expectsReply: false });
     } catch (_) {}
   }
+
+  function syncShortcutButtons(state, choices) {
+    try {
+      if (typeof oc === "undefined" || !oc.thread) return;
+      const enabled = state?.meta?.options?.smartChoices !== false;
+      const cur = Array.isArray(oc.thread.shortcutButtons) ? oc.thread.shortcutButtons : [];
+      // Keep any non-CWM user shortcuts intact across refreshes
+      const userButtons = cur.filter((b) => b && !b.__cwmChoice);
+      if (!enabled) {
+        if (userButtons.length !== cur.length) oc.thread.shortcutButtons = userButtons;
+        return;
+      }
+      const list = Array.isArray(choices)
+        ? choices
+          .map((c) => {
+            if (typeof c === "string") return { label: c.trim(), msg: c.trim() };
+            if (c && typeof c === "object") {
+              const lbl = String(c.label || c.name || c.text || "").trim();
+              const msg = String(c.message || c.msg || lbl).trim();
+              return { label: lbl, msg };
+            }
+            return null;
+          })
+          .filter((c) => c && c.label && c.msg)
+          .slice(0, 4)
+        : [];
+      const autoSend = !!state?.meta?.options?.choicesAutoSend;
+      const dynamicButtons = list.map((c) => ({
+        name: `▸ ${c.label.slice(0, 26)}`,
+        message: c.msg.slice(0, 180),
+        insertionType: "replace",
+        autoSend,
+        clearAfterSend: true,
+        __cwmChoice: true
+      }));
+      oc.thread.shortcutButtons = [...userButtons, ...dynamicButtons];
+    } catch (_) {}
+  }

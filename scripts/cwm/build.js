@@ -38,13 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.7.0 (Visual Redesign, Unified Stats & 2-Col Style Grid)
- * - Unified Stat Taxonomy: consistent 3-group mapping on both Jetzt and Stats
- *   (Beziehung | Stimmung & Körper | Intim & Tabu — Hemmung/Spannung/Akku properly grouped)
- * - Redesigned Style Tab: Hero worn-outfit chip card (outer + under unified subtly),
- *   segmented filter (Alles | Outfits | Drunter | Profil), and sleek 2-column outfit cards
- * - Visual Navigation: segmented pills in Stats, 2-col tile picker in More, chip selectors
- *   for Privacy & Shot. Zero breaking changes to saved state. Zero dependencies.
+ * Perchance Character & World Manager 7.7.1 (AI Shortcut Choices, Full German Labels & Visual Outfit Cards)
+ * - Smart AI Choices: analyzer optionally returns 2-4 situational quick-reply buttons written
+ *   to oc.thread.shortcutButtons (preserves user's own shortcuts; 0 extra LLM calls)
+ * - Visual Outfit Cards: color swatch bars & dots per garment, full item list visible without edit modal
+ * - Full German Labels: replaced unnecessary abbreviations, renamed "Intim & Tabu" -> "Intim & Grenzen"
+ * - Keeps all v7.7.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
