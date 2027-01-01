@@ -1,15 +1,15 @@
 /**
- * Perchance Character & World Manager 7.5.3 (Anti-Repetition Guard & Postprocessing)
- * - Anti-Repetition Guard: detects exact/near-duplicate AI replies across the last 3 turns
- *   (0 extra words normally) and injects a break-loop cue into Reminder before the next turn
- * - Postprocessing: MessageAdded(ai) logs & alerts on repeated replies and arms Reminder immediately
- * - Keeps all v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.4 (25-Turn Anti-Repeat & Clean Reminder)
+ * - Anti-Repetition Guard: expanded from 3 to last 25 AI turns to catch long-range verbatim repeats
+ * - Clean Reminder: renamed duplicate Style: -> Wardrobe style: (word-boundary trim), suppressed
+ *   unneeded Taboo priming during everyday non-intimate chat
+ * - Keeps all v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.3";
+  const VERSION = "7.5.4";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1551,7 +1551,7 @@
 
   // === engine/reminder.js ===
   function detectAiRepetition() {
-    const aiMsgs = getNonSystemMessages().filter((m) => m.author === "ai").slice(-3);
+    const aiMsgs = getNonSystemMessages().filter((m) => m.author === "ai").slice(-25);
     if (aiMsgs.length < 2) return false;
     const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
     const lastNorm = norm(aiMsgs[aiMsgs.length - 1].content);
@@ -1731,7 +1731,9 @@
         blocks.push({ p: 2, t: `Wardrobe: ${wdEntries.join("; ")}.` });
       }
       if (state.clothing.styleProfile) {
-        blocks.push({ p: 2, t: `Style: ${state.clothing.styleProfile.slice(0, 100).replace(/\.+$/, "")}.` });
+        const spRaw = state.clothing.styleProfile.replace(/\.+$/, "");
+        const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
+        if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
       blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.` });
     }
@@ -1749,7 +1751,7 @@
       const tabooGuide = buildTabooGuidance(state);
       if (tabooGuide) ip.push(tabooGuide);
       if (ip.length) blocks.push({ p: 2, t: `Intimacy: ${ip.join(" | ").replace(/\.+$/, "")}.` });
-    } else if (pi.tabooLevel === "moderate" || pi.tabooLevel === "high") {
+    } else if ((pi.tabooLevel === "moderate" || pi.tabooLevel === "high") && (f.intimacy.arousal >= 15 || f.intimacy.desire >= 20 || f.taboo.innerConflict >= 25 || f.taboo.guilt >= 20)) {
       const tabooGuide = buildTabooGuidance(state);
       if (tabooGuide) blocks.push({ p: 2, t: `${tabooGuide}.` });
     }
