@@ -38,10 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.7 (Relationship Stage Order Fix)
- * - Fixed REL_STAGES order: ["hostile", "tense", "distant", "neutral", ...] so stepping from
- *   "neutral" to "distant" (low trust/closeness, zero resentment) never passes through "tense"
- * - Keeps all v7.5.6-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.8 (Attraction Booster Dynamics)
+ * - Attraction Booster: high attraction amplifies lustMult (desire/arousal gain), nudges closeness
+ *   during positive/subtle moments (leaving trust rare), adds subtle nervous pull when trust is still low,
+ *   and encourages slightly bolder outfit experimentation when safe/motivated
+ * - Keeps all v7.5.7-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

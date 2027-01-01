@@ -139,6 +139,7 @@
     if (f.mood.stress >= 48) moodParts.push("stressed");
     if (f.mood.frustration >= 45) moodParts.push("annoyed");
     if (f.mood.shyness >= 40) moodParts.push("shy/self-conscious");
+    if (r.attraction >= 30 && r.trust < 40) moodParts.push(`drawn to ${uName} despite low trust`);
     if (exposedInShared) moodParts.push(`self-conscious in ${outer.length ? curAllure : "exposed"} attire (${w.privacy})`);
     if (f.taboo.innerConflict >= 32) moodParts.push("conflicted/hesitant");
     if (f.taboo.guilt >= 28) moodParts.push("guilty");
@@ -183,7 +184,8 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.` });
+      const attractOutfitHint = r.attraction >= 35 ? " High attraction boosts willingness to try slightly bolder styles when safe or wanting to impress." : "";
+      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.${attractOutfitHint}` });
     }
 
     if (intRel) {

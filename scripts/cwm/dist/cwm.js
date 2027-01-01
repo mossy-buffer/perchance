@@ -1,14 +1,15 @@
 /**
- * Perchance Character & World Manager 7.5.7 (Relationship Stage Order Fix)
- * - Fixed REL_STAGES order: ["hostile", "tense", "distant", "neutral", ...] so stepping from
- *   "neutral" to "distant" (low trust/closeness, zero resentment) never passes through "tense"
- * - Keeps all v7.5.6-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.8 (Attraction Booster Dynamics)
+ * - Attraction Booster: high attraction amplifies lustMult (desire/arousal gain), nudges closeness
+ *   during positive/subtle moments (leaving trust rare), adds subtle nervous pull when trust is still low,
+ *   and encourages slightly bolder outfit experimentation when safe/motivated
+ * - Keeps all v7.5.7-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.7";
+  const VERSION = "7.5.8";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1690,6 +1691,7 @@
     if (f.mood.stress >= 48) moodParts.push("stressed");
     if (f.mood.frustration >= 45) moodParts.push("annoyed");
     if (f.mood.shyness >= 40) moodParts.push("shy/self-conscious");
+    if (r.attraction >= 30 && r.trust < 40) moodParts.push(`drawn to ${uName} despite low trust`);
     if (exposedInShared) moodParts.push(`self-conscious in ${outer.length ? curAllure : "exposed"} attire (${w.privacy})`);
     if (f.taboo.innerConflict >= 32) moodParts.push("conflicted/hesitant");
     if (f.taboo.guilt >= 28) moodParts.push("guilty");
@@ -1734,7 +1736,8 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.` });
+      const attractOutfitHint = r.attraction >= 35 ? " High attraction boosts willingness to try slightly bolder styles when safe or wanting to impress." : "";
+      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.${attractOutfitHint}` });
     }
 
     if (intRel) {
@@ -2006,10 +2009,11 @@
       f.intimacy.desire = clamp(f.intimacy.desire - 9);
     }
 
-    // Psychodynamic brake: high inhibition, innerConflict, guilt, stress, or fatigue dampen lust escalation
+    // Psychodynamic brake + attraction booster: inhibition/conflict/guilt dampen lust; attraction amplifies it
     const tabooLvl = pi.tabooLevel || "low";
     const brakeRaw = (f.taboo.inhibition * 0.45) + (f.taboo.innerConflict * 0.35) + (f.taboo.guilt * 0.35) + (Math.max(0, f.mood.stress - 40) * 0.35) + (Math.max(0, f.phys.fatigue - 55) * 0.3);
-    const lustMult = Math.max(0.35, 1 - (brakeRaw / 150));
+    const attractBoost = Math.max(0, (Number(r.attraction) || 0) - 25) * 0.008;
+    const lustMult = Math.min(1.45, Math.max(0.35, 1 - (brakeRaw / 150) + attractBoost));
 
     const sizeTier = computeSizeTier(pi);
     if (facts.sawUserIntimate === true && !pi.hasSeenUser) {
@@ -2042,6 +2046,7 @@
       if (facts.intimacyLevel === "subtle") {
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(2 * lustMult)));
         r.attraction = applyDampedDelta(r.attraction, 1);
+        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         if (tabooLvl === "moderate" || tabooLvl === "high") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, 4);
           f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, tabooLvl === "high" ? 6 : 3);
@@ -2051,6 +2056,7 @@
         f.intimacy.arousal = applyDampedDelta(f.intimacy.arousal, Math.max(1, Math.round(5 * lustMult)));
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(4 * lustMult)));
         r.attraction = applyDampedDelta(r.attraction, 2);
+        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 0 : 1));
         if (tabooLvl !== "none") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, tabooLvl === "high" ? 7 : 4);
