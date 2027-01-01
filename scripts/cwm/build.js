@@ -38,11 +38,10 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.4 (25-Turn Anti-Repeat & Clean Reminder)
- * - Anti-Repetition Guard: expanded from 3 to last 25 AI turns to catch long-range verbatim repeats
- * - Clean Reminder: renamed duplicate Style: -> Wardrobe style: (word-boundary trim), suppressed
- *   unneeded Taboo priming during everyday non-intimate chat
- * - Keeps all v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.5 (Auto-Analyze Watchdog)
+ * - Auto-Analyze Watchdog: lightweight 2.5s check detects new AI replies even if Perchance
+ *   fails to fire MessageAdded in async import() mode, guaranteeing automatic turn updates
+ * - Keeps all v7.5.4/v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

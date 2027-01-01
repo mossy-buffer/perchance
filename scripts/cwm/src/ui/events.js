@@ -211,6 +211,23 @@
         oc.thread.on("MessageDeleted", () => { if (typeof window.__CWM_V7_SYNC__ === "function") window.__CWM_V7_SYNC__(); });
         oc.thread.on("MessageInserted", () => { if (typeof window.__CWM_V7_SYNC__ === "function") window.__CWM_V7_SYNC__(); });
       }
+      if (!window.__CWM_V7_WATCH__) {
+        window.__CWM_V7_WATCH__ = setInterval(() => {
+          try {
+            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length) return;
+            const st = getState();
+            if (!st.meta?.options?.autoAnalyze) return;
+            const msgs = getNonSystemMessages();
+            if (!msgs.length) return;
+            const latest = msgs[msgs.length - 1];
+            if (!latest || latest.author !== "ai") return;
+            const sig = msgSig(latest, msgs.length);
+            if (sig && sig !== st.meta.lastMsgSig && typeof window.__CWM_V7_MSG__ === "function") {
+              window.__CWM_V7_MSG__({ message: latest });
+            }
+          } catch (_) {}
+        }, 2500);
+      }
     } catch (err) {
       const box = document.createElement("pre");
       box.style.cssText = "background:#7f1d1d;color:#fee2e2;padding:10px;font-size:12px;white-space:pre-wrap;";

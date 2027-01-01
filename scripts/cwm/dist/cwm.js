@@ -1,15 +1,14 @@
 /**
- * Perchance Character & World Manager 7.5.4 (25-Turn Anti-Repeat & Clean Reminder)
- * - Anti-Repetition Guard: expanded from 3 to last 25 AI turns to catch long-range verbatim repeats
- * - Clean Reminder: renamed duplicate Style: -> Wardrobe style: (word-boundary trim), suppressed
- *   unneeded Taboo priming during everyday non-intimate chat
- * - Keeps all v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.5 (Auto-Analyze Watchdog)
+ * - Auto-Analyze Watchdog: lightweight 2.5s check detects new AI replies even if Perchance
+ *   fails to fire MessageAdded in async import() mode, guaranteeing automatic turn updates
+ * - Keeps all v7.5.4/v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.4";
+  const VERSION = "7.5.5";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -4140,6 +4139,23 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         oc.thread.on("MessageEdited", () => { if (typeof window.__CWM_V7_SYNC__ === "function") window.__CWM_V7_SYNC__(); });
         oc.thread.on("MessageDeleted", () => { if (typeof window.__CWM_V7_SYNC__ === "function") window.__CWM_V7_SYNC__(); });
         oc.thread.on("MessageInserted", () => { if (typeof window.__CWM_V7_SYNC__ === "function") window.__CWM_V7_SYNC__(); });
+      }
+      if (!window.__CWM_V7_WATCH__) {
+        window.__CWM_V7_WATCH__ = setInterval(() => {
+          try {
+            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length) return;
+            const st = getState();
+            if (!st.meta?.options?.autoAnalyze) return;
+            const msgs = getNonSystemMessages();
+            if (!msgs.length) return;
+            const latest = msgs[msgs.length - 1];
+            if (!latest || latest.author !== "ai") return;
+            const sig = msgSig(latest, msgs.length);
+            if (sig && sig !== st.meta.lastMsgSig && typeof window.__CWM_V7_MSG__ === "function") {
+              window.__CWM_V7_MSG__({ message: latest });
+            }
+          } catch (_) {}
+        }, 2500);
       }
     } catch (err) {
       const box = document.createElement("pre");
