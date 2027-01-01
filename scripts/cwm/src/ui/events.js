@@ -18,6 +18,7 @@
       else if (a === "boot") runFullBootstrap(true);
       else if (a === "bootCore") runBootstrapCore(true, true);
       else if (a === "syncOpen") runBootstrapOpening(true);
+      else if (a === "skipOnboard") { s.meta.onboarded = true; saveState(s, false); render(true); }
       else if (a === "analyze") enqueueAnalysis(false);
       else if (a === "rollback" && s.snapshots.length >= 2) {
         s.snapshots.pop();

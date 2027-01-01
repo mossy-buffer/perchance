@@ -98,8 +98,20 @@
     let bodyHtml = "";
 
     if (tab === "now") {
+      const setupCard = !s.meta.onboarded ? `
+        <div class="cwm-card" style="border-color:#388bfd;background:rgba(35,116,242,0.08);">
+          <div class="cwm-row" style="justify-content:space-between;">
+            <strong style="font-size:13.5px;">Spielstart-Setup</strong>
+            <span class="cwm-chip cwm-chip-stage">Optional</span>
+          </div>
+          <div class="cwm-muted">Wähle bewusst Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="onboarding">Setup starten</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="skipOnboard">Überspringen</button>
+          </div>
+        </div>` : "";
       // Full German labels without truncation — unified 3-group model matching Stats tab 1:1
-      bodyHtml = `
+      bodyHtml = `${setupCard}
         <div class="cwm-row">
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
           <span class="cwm-chip cwm-chip-mood">${escapeHtml(f.mood.primary)}</span>
@@ -521,7 +533,10 @@
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="syncOpen" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Start neu einlesen</button>
             <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Komplett Re-Boot" : "Alles einrichten"}</button>
           </div>
-          <button type="button" class="cwm-btn cwm-btn-p" data-act="modal" data-m="importExport">Backup / Import JSON</button>
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="onboarding" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Setup-Assistent</button>
+            <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="importExport">Backup / Import</button>
+          </div>
           <div class="cwm-card-sub">
             <div class="cwm-lbl">Diagnose</div>
             <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Zug: ${s.meta.turnCounter}</div>

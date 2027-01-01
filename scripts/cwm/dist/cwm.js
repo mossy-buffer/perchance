@@ -1,15 +1,16 @@
 /**
- * Perchance Character & World Manager 7.7.3 (No Startup Guessing for Intimacy/Sizes)
- * - Removed hardcoded biggestKnownSize default ("15 cm" -> "")
- * - Removed automatic runGenerateIntimacy() from full bootstrap (now strictly manual via button)
- * - Omitted fake "vs known: average" baseline from size guidance when biggestKnownSize is empty
- * - Keeps all v7.7.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.8.0 (Guided Onboarding Setup)
+ * - Guided Onboarding/Setup modal on new chats: consciously pick name, sizes (optional),
+ *   experience/taboo baseline, start allure limit, auto-wardrobe, and whether to leave
+ *   preferences empty or generate them from the character profile
+ * - Existing bootstrapped chats auto-mark onboarded=true; re-openable via Mehr -> System
+ * - Keeps all v7.7.3-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.7.3";
+  const VERSION = "7.8.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -110,6 +111,7 @@
     version: VERSION,
     meta: {
       bootstrapped: false,
+      onboarded: false,
       openingSynced: false,
       turnCounter: 0,
       lastMsgSig: "",
@@ -502,6 +504,8 @@
     if (!isObj(m.meta.decayCarry)) m.meta.decayCarry = {};
     if (!isObj(m.meta.stagePending)) m.meta.stagePending = { target: "", streak: 0 };
     if (!Array.isArray(m.memory.archive)) m.memory.archive = [];
+    const rawMeta = oc.thread.customData.cwm7?.meta;
+    if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
     oc.thread.customData.cwm7 = m;
     return m;
@@ -2971,8 +2975,10 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }
   }
 
-  async function runFullBootstrap(isManualReboot = false) {
+  async function runFullBootstrap(isManualReboot = false, opts = {}) {
     if (RUNTIME.isBootstrapping) return;
+    const genOutfits = opts.genOutfits !== false;
+    const genPreferences = opts.genPreferences === true;
     const coreOk = await runBootstrapCore(isManualReboot, false);
     if (!coreOk && !getCharField("roleInstruction")) {
       showToast("Bootstrap aborted: roleInstruction empty. Save & reload.", "error");
@@ -2980,10 +2986,16 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     }
     await sleep(220);
     const openOk = await runBootstrapOpening(false);
-    await sleep(220);
-    if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
-    await sleep(220);
-    if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
+    if (genPreferences && !getState().profile.intimacy.preferences.length) {
+      await sleep(220);
+      await runGenerateIntimacy();
+    }
+    if (genOutfits) {
+      await sleep(220);
+      if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
+      await sleep(220);
+      if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
+    }
     const s = getState();
     if (coreOk || openOk) s.meta.bootstrapped = true;
     saveState(s, false); render(true);
@@ -3583,6 +3595,40 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
   function renderModal(state) {
     if (!RUNTIME.modal) return "";
     const { type, id } = RUNTIME.modal;
+    if (type === "onboarding") {
+      const pi = state.profile.intimacy;
+      const uName = getUserName(state);
+      return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="onboarding">
+        <div class="cwm-title">Spielstart-Setup</div>
+        <div class="cwm-muted">Lege kurz fest, was zum Start gelten soll — leere Felder werden nicht erraten.</div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Dein Name</div><input class="cwm-in" name="userName" value="${escapeHtml(state.profile.userName)}" placeholder="${escapeHtml(uName)}"/></div>
+          <div><div class="cwm-lbl">Deine Größe (optional)</div><input class="cwm-in" name="userSize" value="${escapeHtml(pi.userSize)}" placeholder="leer = nicht gesetzt"/></div>
+        </div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Erfahrung (${escapeHtml(getCharName())})</div>${sel(EXP_LEVELS, pi.experienceLevel, `name="experienceLevel"`)}</div>
+          <div><div class="cwm-lbl">Tabu-Grad</div>${sel(TABOO_LEVELS, pi.tabooLevel, `name="tabooLevel"`)}</div>
+        </div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Größte bekannte Größe</div><input class="cwm-in" name="biggestKnownSize" value="${escapeHtml(pi.biggestKnownSize)}" placeholder="leer = unbekannt"/></div>
+          <div><div class="cwm-lbl">Start-Allure-Limit</div>${sel(MAX_START_ALLURE_OPTIONS, state.clothing.maxStartAllure || "auto", `name="maxStartAllure"`)}</div>
+        </div>
+        <div class="cwm-lbl">Vorlieben & Limits</div>
+        <select class="cwm-sel" name="prefMode">
+          <option value="empty">Leer lassen (später selbst pflegen)</option>
+          <option value="gen">Aus Charakter-Profil vorschlagen</option>
+        </select>
+        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Optionaler Hinweis falls Vorschläge gewünscht"/>
+        <label class="cwm-row" style="gap:8px;font-size:12.5px;color:#dbe2ea;cursor:pointer;">
+          <input type="checkbox" name="genOutfits" checked style="width:18px;height:18px;accent-color:#58a6ff;"/>
+          <span>Outfits & Unterwäsche beim Start erstellen</span>
+        </label>
+        <div class="cwm-grid c2">
+          <button type="button" class="cwm-btn cwm-btn-p" data-act="saveModal">Übernehmen & starten</button>
+          <button type="button" class="cwm-btn" data-act="close">Später</button>
+        </div>
+      </div></div>`;
+    }
     if (type === "importExport") {
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="import">
         <div class="cwm-title">Backup / Restore (v${VERSION} JSON)</div>
@@ -3684,7 +3730,34 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     const upsert = (arr, item) => { const idx = arr.findIndex((x) => x.id === item.id); if (idx >= 0) arr[idx] = item; else arr.push(item); };
     let isClothingEdit = false;
 
-    if (t === "import") {
+    if (t === "onboarding") {
+      s.profile.userName = getVal("userName").trim().slice(0, 40);
+      const exp = getVal("experienceLevel");
+      if (EXP_LEVELS.includes(exp)) s.profile.intimacy.experienceLevel = exp;
+      const tab = getVal("tabooLevel");
+      if (TABOO_LEVELS.includes(tab)) s.profile.intimacy.tabooLevel = tab;
+      s.profile.intimacy.biggestKnownSize = getVal("biggestKnownSize").trim().slice(0, 30);
+      s.profile.intimacy.userSize = getVal("userSize").trim().slice(0, 30);
+      const cap = getVal("maxStartAllure");
+      if (MAX_START_ALLURE_OPTIONS.includes(cap)) s.clothing.maxStartAllure = cap;
+      s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
+      const genPreferences = getVal("prefMode") === "gen";
+      const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
+      s.meta.onboarded = true;
+      const { baseInhib } = getTabooBaseline(s);
+      if (!s.meta.bootstrapped) s.fast.taboo.inhibition = baseInhib;
+      saveState(s, true);
+      RUNTIME.modal = null;
+      render(true);
+      if (!s.meta.bootstrapped) {
+        runFullBootstrap(false, { genOutfits, genPreferences });
+      } else if (genPreferences && !s.profile.intimacy.preferences.length) {
+        runGenerateIntimacy();
+      } else {
+        showToast("Setup gespeichert.", "success");
+      }
+      return;
+    } else if (t === "import") {
       const parsed = extractJson(getVal("json"), false);
       if (!parsed) return showToast("Invalid JSON.", "error");
       saveState(deepMerge(parsed, SCHEMA_DEFAULTS), false);
@@ -3879,8 +3952,20 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     let bodyHtml = "";
 
     if (tab === "now") {
+      const setupCard = !s.meta.onboarded ? `
+        <div class="cwm-card" style="border-color:#388bfd;background:rgba(35,116,242,0.08);">
+          <div class="cwm-row" style="justify-content:space-between;">
+            <strong style="font-size:13.5px;">Spielstart-Setup</strong>
+            <span class="cwm-chip cwm-chip-stage">Optional</span>
+          </div>
+          <div class="cwm-muted">Wähle bewusst Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="onboarding">Setup starten</button>
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="skipOnboard">Überspringen</button>
+          </div>
+        </div>` : "";
       // Full German labels without truncation — unified 3-group model matching Stats tab 1:1
-      bodyHtml = `
+      bodyHtml = `${setupCard}
         <div class="cwm-row">
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
           <span class="cwm-chip cwm-chip-mood">${escapeHtml(f.mood.primary)}</span>
@@ -4302,7 +4387,10 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="syncOpen" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Start neu einlesen</button>
             <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Komplett Re-Boot" : "Alles einrichten"}</button>
           </div>
-          <button type="button" class="cwm-btn cwm-btn-p" data-act="modal" data-m="importExport">Backup / Import JSON</button>
+          <div class="cwm-grid c2">
+            <button type="button" class="cwm-btn cwm-btn-sm" data-act="modal" data-m="onboarding" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Setup-Assistent</button>
+            <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="importExport">Backup / Import</button>
+          </div>
           <div class="cwm-card-sub">
             <div class="cwm-lbl">Diagnose</div>
             <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Zug: ${s.meta.turnCounter}</div>
@@ -4368,6 +4456,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       else if (a === "boot") runFullBootstrap(true);
       else if (a === "bootCore") runBootstrapCore(true, true);
       else if (a === "syncOpen") runBootstrapOpening(true);
+      else if (a === "skipOnboard") { s.meta.onboarded = true; saveState(s, false); render(true); }
       else if (a === "analyze") enqueueAnalysis(false);
       else if (a === "rollback" && s.snapshots.length >= 2) {
         s.snapshots.pop();

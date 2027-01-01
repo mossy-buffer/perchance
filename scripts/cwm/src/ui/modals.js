@@ -10,6 +10,40 @@
   function renderModal(state) {
     if (!RUNTIME.modal) return "";
     const { type, id } = RUNTIME.modal;
+    if (type === "onboarding") {
+      const pi = state.profile.intimacy;
+      const uName = getUserName(state);
+      return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="onboarding">
+        <div class="cwm-title">Spielstart-Setup</div>
+        <div class="cwm-muted">Lege kurz fest, was zum Start gelten soll — leere Felder werden nicht erraten.</div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Dein Name</div><input class="cwm-in" name="userName" value="${escapeHtml(state.profile.userName)}" placeholder="${escapeHtml(uName)}"/></div>
+          <div><div class="cwm-lbl">Deine Größe (optional)</div><input class="cwm-in" name="userSize" value="${escapeHtml(pi.userSize)}" placeholder="leer = nicht gesetzt"/></div>
+        </div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Erfahrung (${escapeHtml(getCharName())})</div>${sel(EXP_LEVELS, pi.experienceLevel, `name="experienceLevel"`)}</div>
+          <div><div class="cwm-lbl">Tabu-Grad</div>${sel(TABOO_LEVELS, pi.tabooLevel, `name="tabooLevel"`)}</div>
+        </div>
+        <div class="cwm-grid c2">
+          <div><div class="cwm-lbl">Größte bekannte Größe</div><input class="cwm-in" name="biggestKnownSize" value="${escapeHtml(pi.biggestKnownSize)}" placeholder="leer = unbekannt"/></div>
+          <div><div class="cwm-lbl">Start-Allure-Limit</div>${sel(MAX_START_ALLURE_OPTIONS, state.clothing.maxStartAllure || "auto", `name="maxStartAllure"`)}</div>
+        </div>
+        <div class="cwm-lbl">Vorlieben & Limits</div>
+        <select class="cwm-sel" name="prefMode">
+          <option value="empty">Leer lassen (später selbst pflegen)</option>
+          <option value="gen">Aus Charakter-Profil vorschlagen</option>
+        </select>
+        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Optionaler Hinweis falls Vorschläge gewünscht"/>
+        <label class="cwm-row" style="gap:8px;font-size:12.5px;color:#dbe2ea;cursor:pointer;">
+          <input type="checkbox" name="genOutfits" checked style="width:18px;height:18px;accent-color:#58a6ff;"/>
+          <span>Outfits & Unterwäsche beim Start erstellen</span>
+        </label>
+        <div class="cwm-grid c2">
+          <button type="button" class="cwm-btn cwm-btn-p" data-act="saveModal">Übernehmen & starten</button>
+          <button type="button" class="cwm-btn" data-act="close">Später</button>
+        </div>
+      </div></div>`;
+    }
     if (type === "importExport") {
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="import">
         <div class="cwm-title">Backup / Restore (v${VERSION} JSON)</div>
@@ -111,7 +145,34 @@
     const upsert = (arr, item) => { const idx = arr.findIndex((x) => x.id === item.id); if (idx >= 0) arr[idx] = item; else arr.push(item); };
     let isClothingEdit = false;
 
-    if (t === "import") {
+    if (t === "onboarding") {
+      s.profile.userName = getVal("userName").trim().slice(0, 40);
+      const exp = getVal("experienceLevel");
+      if (EXP_LEVELS.includes(exp)) s.profile.intimacy.experienceLevel = exp;
+      const tab = getVal("tabooLevel");
+      if (TABOO_LEVELS.includes(tab)) s.profile.intimacy.tabooLevel = tab;
+      s.profile.intimacy.biggestKnownSize = getVal("biggestKnownSize").trim().slice(0, 30);
+      s.profile.intimacy.userSize = getVal("userSize").trim().slice(0, 30);
+      const cap = getVal("maxStartAllure");
+      if (MAX_START_ALLURE_OPTIONS.includes(cap)) s.clothing.maxStartAllure = cap;
+      s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
+      const genPreferences = getVal("prefMode") === "gen";
+      const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
+      s.meta.onboarded = true;
+      const { baseInhib } = getTabooBaseline(s);
+      if (!s.meta.bootstrapped) s.fast.taboo.inhibition = baseInhib;
+      saveState(s, true);
+      RUNTIME.modal = null;
+      render(true);
+      if (!s.meta.bootstrapped) {
+        runFullBootstrap(false, { genOutfits, genPreferences });
+      } else if (genPreferences && !s.profile.intimacy.preferences.length) {
+        runGenerateIntimacy();
+      } else {
+        showToast("Setup gespeichert.", "success");
+      }
+      return;
+    } else if (t === "import") {
       const parsed = extractJson(getVal("json"), false);
       if (!parsed) return showToast("Invalid JSON.", "error");
       saveState(deepMerge(parsed, SCHEMA_DEFAULTS), false);

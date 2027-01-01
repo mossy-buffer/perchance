@@ -38,11 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.7.3 (No Startup Guessing for Intimacy/Sizes)
- * - Removed hardcoded biggestKnownSize default ("15 cm" -> "")
- * - Removed automatic runGenerateIntimacy() from full bootstrap (now strictly manual via button)
- * - Omitted fake "vs known: average" baseline from size guidance when biggestKnownSize is empty
- * - Keeps all v7.7.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.8.0 (Guided Onboarding Setup)
+ * - Guided Onboarding/Setup modal on new chats: consciously pick name, sizes (optional),
+ *   experience/taboo baseline, start allure limit, auto-wardrobe, and whether to leave
+ *   preferences empty or generate them from the character profile
+ * - Existing bootstrapped chats auto-mark onboarded=true; re-openable via Mehr -> System
+ * - Keeps all v7.7.3-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

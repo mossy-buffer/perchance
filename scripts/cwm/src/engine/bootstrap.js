@@ -323,8 +323,10 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }
   }
 
-  async function runFullBootstrap(isManualReboot = false) {
+  async function runFullBootstrap(isManualReboot = false, opts = {}) {
     if (RUNTIME.isBootstrapping) return;
+    const genOutfits = opts.genOutfits !== false;
+    const genPreferences = opts.genPreferences === true;
     const coreOk = await runBootstrapCore(isManualReboot, false);
     if (!coreOk && !getCharField("roleInstruction")) {
       showToast("Bootstrap aborted: roleInstruction empty. Save & reload.", "error");
@@ -332,10 +334,16 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     }
     await sleep(220);
     const openOk = await runBootstrapOpening(false);
-    await sleep(220);
-    if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
-    await sleep(220);
-    if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
+    if (genPreferences && !getState().profile.intimacy.preferences.length) {
+      await sleep(220);
+      await runGenerateIntimacy();
+    }
+    if (genOutfits) {
+      await sleep(220);
+      if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
+      await sleep(220);
+      if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
+    }
     const s = getState();
     if (coreOk || openOk) s.meta.bootstrapped = true;
     saveState(s, false); render(true);

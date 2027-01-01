@@ -1,4 +1,4 @@
-  const VERSION = "7.7.3";
+  const VERSION = "7.8.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -99,6 +99,7 @@
     version: VERSION,
     meta: {
       bootstrapped: false,
+      onboarded: false,
       openingSynced: false,
       turnCounter: 0,
       lastMsgSig: "",
