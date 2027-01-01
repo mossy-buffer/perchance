@@ -175,6 +175,12 @@
     if (message?.author !== "ai") return;
     // Synchronous Leak-Guard runs FIRST so echoed notes are stripped before analysis
     if (stripLeakedReminderFromMsg(message, s)) saveState(s, false);
+    if (detectAiRepetition()) {
+      addEvent(s, "Anti-repeat: AI repeated previous reply; armed break-loop cue.");
+      syncReminder(s);
+      saveState(s, false);
+      showToast("Repetition detected — next turn will push new phrasing.", "error");
+    }
     if (s.meta.options.autoAnalyze) enqueueAnalysis(true);
   };
 

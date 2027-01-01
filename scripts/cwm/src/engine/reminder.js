@@ -1,3 +1,25 @@
+  function detectAiRepetition() {
+    const aiMsgs = getNonSystemMessages().filter((m) => m.author === "ai").slice(-3);
+    if (aiMsgs.length < 2) return false;
+    const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const lastNorm = norm(aiMsgs[aiMsgs.length - 1].content);
+    if (lastNorm.length < 25) return false;
+    const lastWords = new Set(lastNorm.split(/[^a-z0-9äöüß]+/).filter((w) => w.length >= 3));
+    for (let i = 0; i < aiMsgs.length - 1; i++) {
+      const prevNorm = norm(aiMsgs[i].content);
+      if (!prevNorm) continue;
+      if (prevNorm === lastNorm) return true;
+      if (lastWords.size >= 8) {
+        const prevWords = new Set(prevNorm.split(/[^a-z0-9äöüß]+/).filter((w) => w.length >= 3));
+        let hits = 0;
+        for (const w of lastWords) if (prevWords.has(w)) hits++;
+        const ratio = hits / Math.max(1, Math.min(lastWords.size, prevWords.size));
+        if (ratio >= 0.78) return true;
+      }
+    }
+    return false;
+  }
+
   function buildBodySummary(b) {
     const parts = [];
     if (b.height) parts.push(b.height);
@@ -142,6 +164,9 @@
       /(outfit|cloth|kleid|klamott|anzieh|umzieh|auszieh|zieh|wear|trag|chang|dress|undress|strip|take\s+off|put\s+on|wardrobe|garderobe|schrank|closet|costume|kostüm|legging|skirt|rock|hose|pulli|pullover|jacke|bikini|swimsuit|badeanzug|lingerie|dessous|pool|beach|strand|swim|schwimm|shower|dusch|shop|einkauf|ready|sleep|schlaf|bed|bett|pajama|pyjama|schlafanzug|hoodie|shorts|jeans|catsuit|underwear|unterwäsche|bra|bh|thong|tanga|naked|nude|nackt)/i.test(ctxText);
     if (RUNTIME.preReplyHint) {
       blocks.push({ p: 1, t: `Immediate cue: ${RUNTIME.preReplyHint}` });
+    }
+    if (detectAiRepetition()) {
+      blocks.push({ p: 1, t: `Anti-repeat: Do NOT reuse earlier phrasing or repeat the previous action; advance the scene with a fresh beat.` });
     }
     // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
     const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 || outer.length === 0 ||
