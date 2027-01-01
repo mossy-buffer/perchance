@@ -222,7 +222,9 @@
             const latest = msgs[msgs.length - 1];
             if (!latest || latest.author !== "ai") return;
             const sig = msgSig(latest, msgs.length);
-            if (sig && sig !== st.meta.lastMsgSig && typeof window.__CWM_V7_MSG__ === "function") {
+            if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            window.__CWM_V7_LAST_WATCH_SIG__ = sig;
+            if (typeof window.__CWM_V7_MSG__ === "function") {
               window.__CWM_V7_MSG__({ message: latest });
             }
           } catch (_) {}

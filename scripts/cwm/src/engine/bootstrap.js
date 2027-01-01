@@ -239,10 +239,10 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
           for (const k of ["canSee", "canHear", "canTouch"]) if ([true, false, null].includes(p.proximity[k])) state.world.proximity[k] = p.proximity[k];
         }
         if (isObj(p.relationship)) {
-          if (REL_STAGES.includes(p.relationship.stage)) state.slow.relationship.stage = p.relationship.stage;
           for (const k of ["trust", "affection", "attraction", "closeness", "resentment"]) {
             if (Number.isFinite(Number(p.relationship[k]))) state.slow.relationship[k] = clamp(p.relationship[k], 0, 100);
           }
+          state.slow.relationship.stage = computeCandidateStage(state.slow.relationship);
         }
         if (isObj(p.mood)) {
           if (Number.isFinite(Number(p.mood.valence))) state.fast.mood.valence = clamp(p.mood.valence, -100, 100);

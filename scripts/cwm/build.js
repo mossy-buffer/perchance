@@ -38,10 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.5 (Auto-Analyze Watchdog)
- * - Auto-Analyze Watchdog: lightweight 2.5s check detects new AI replies even if Perchance
- *   fails to fire MessageAdded in async import() mode, guaranteeing automatic turn updates
- * - Keeps all v7.5.4/v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.6 (Watchdog Scroll Fix & Consistent Opening Stage)
+ * - Watchdog Fix: fires at most once per unique AI message signature (no 2.5s retry/re-render loop
+ *   that could yank chat scroll back to the bottom)
+ * - Opening Stage Fix: derives initial relationship.stage via computeCandidateStage() instead of
+ *   blindly trusting the LLM's string (prevents false "tense" with resentment 0)
+ * - Keeps all v7.5.5-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

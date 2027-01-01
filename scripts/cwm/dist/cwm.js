@@ -1,14 +1,16 @@
 /**
- * Perchance Character & World Manager 7.5.5 (Auto-Analyze Watchdog)
- * - Auto-Analyze Watchdog: lightweight 2.5s check detects new AI replies even if Perchance
- *   fails to fire MessageAdded in async import() mode, guaranteeing automatic turn updates
- * - Keeps all v7.5.4/v7.5.3/v7.5.2/v7.5.1/v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.6 (Watchdog Scroll Fix & Consistent Opening Stage)
+ * - Watchdog Fix: fires at most once per unique AI message signature (no 2.5s retry/re-render loop
+ *   that could yank chat scroll back to the bottom)
+ * - Opening Stage Fix: derives initial relationship.stage via computeCandidateStage() instead of
+ *   blindly trusting the LLM's string (prevents false "tense" with resentment 0)
+ * - Keeps all v7.5.5-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.5";
+  const VERSION = "7.5.6";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -2809,10 +2811,10 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
           for (const k of ["canSee", "canHear", "canTouch"]) if ([true, false, null].includes(p.proximity[k])) state.world.proximity[k] = p.proximity[k];
         }
         if (isObj(p.relationship)) {
-          if (REL_STAGES.includes(p.relationship.stage)) state.slow.relationship.stage = p.relationship.stage;
           for (const k of ["trust", "affection", "attraction", "closeness", "resentment"]) {
             if (Number.isFinite(Number(p.relationship[k]))) state.slow.relationship[k] = clamp(p.relationship[k], 0, 100);
           }
+          state.slow.relationship.stage = computeCandidateStage(state.slow.relationship);
         }
         if (isObj(p.mood)) {
           if (Number.isFinite(Number(p.mood.valence))) state.fast.mood.valence = clamp(p.mood.valence, -100, 100);
@@ -4151,7 +4153,9 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             const latest = msgs[msgs.length - 1];
             if (!latest || latest.author !== "ai") return;
             const sig = msgSig(latest, msgs.length);
-            if (sig && sig !== st.meta.lastMsgSig && typeof window.__CWM_V7_MSG__ === "function") {
+            if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            window.__CWM_V7_LAST_WATCH_SIG__ = sig;
+            if (typeof window.__CWM_V7_MSG__ === "function") {
               window.__CWM_V7_MSG__({ message: latest });
             }
           } catch (_) {}
