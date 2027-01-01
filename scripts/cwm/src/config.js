@@ -1,4 +1,4 @@
-  const VERSION = "7.5.6";
+  const VERSION = "7.5.7";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -33,7 +33,7 @@
   const EXP_LEVELS = ["inexperienced", "moderate", "experienced"];
   const SIZE_IMPACTS = ["auto", "normal", "large", "extreme"];
   const TABOO_LEVELS = ["none", "low", "moderate", "high"];
-  const REL_STAGES = ["hostile", "distant", "tense", "neutral", "casual-banter", "close-bond", "romantic-tension", "partners"];
+  const REL_STAGES = ["hostile", "tense", "distant", "neutral", "casual-banter", "close-bond", "romantic-tension", "partners"];
   const SHOT_OPTIONS = ["closeup", "bust", "cowboy", "full", "wide"];
   const ORIENTATION_OPTIONS = ["front", "three-quarter", "side", "back"];
   const ANGLE_OPTIONS = ["eye-level", "low", "high", "over-shoulder", "pov"];

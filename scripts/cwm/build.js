@@ -38,12 +38,10 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.6 (Watchdog Scroll Fix & Consistent Opening Stage)
- * - Watchdog Fix: fires at most once per unique AI message signature (no 2.5s retry/re-render loop
- *   that could yank chat scroll back to the bottom)
- * - Opening Stage Fix: derives initial relationship.stage via computeCandidateStage() instead of
- *   blindly trusting the LLM's string (prevents false "tense" with resentment 0)
- * - Keeps all v7.5.5-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.7 (Relationship Stage Order Fix)
+ * - Fixed REL_STAGES order: ["hostile", "tense", "distant", "neutral", ...] so stepping from
+ *   "neutral" to "distant" (low trust/closeness, zero resentment) never passes through "tense"
+ * - Keeps all v7.5.6-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
