@@ -1,16 +1,15 @@
 /**
- * Perchance Character & World Manager 7.7.2 (Slot-Labeled Outfit Cards, Image-Style Garments & Auto Choices)
- * - Auto Choices: AI situational quick-reply buttons run automatically with zero extra config
- * - Garment Slot Cards: removed decorative dots/bars; every item shows its exact type & worn zone
- *   (Oberteil/Oberkörper, Unterteil/Beine, Einteiler/Ganzkörper, BH/Oberkörper, Slip/Hüfte, Füße)
- *   plus the full image-prompt-style description directly on the card
- * - Keeps all v7.7.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.7.3 (No Startup Guessing for Intimacy/Sizes)
+ * - Removed hardcoded biggestKnownSize default ("15 cm" -> "")
+ * - Removed automatic runGenerateIntimacy() from full bootstrap (now strictly manual via button)
+ * - Omitted fake "vs known: average" baseline from size guidance when biggestKnownSize is empty
+ * - Keeps all v7.7.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.7.2";
+  const VERSION = "7.7.3";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -140,7 +139,7 @@
       intimacy: {
         experienceLevel: "inexperienced",
         tabooLevel: "low",
-        biggestKnownSize: "15 cm",
+        biggestKnownSize: "",
         userSize: "",
         sizeImpact: "auto",
         hasSeenUser: false,
@@ -1661,18 +1660,19 @@
   function buildSizeGuidance(pi, uName) {
     if (!pi.userSize && pi.sizeImpact === "auto") return "";
     const tier = computeSizeTier(pi);
-    const known = pi.biggestKnownSize || "average";
+    const known = String(pi.biggestKnownSize || "").trim();
     const uSize = pi.userSize || tier;
+    const vsKnown = known ? ` vs known: ${known}` : "";
 
     if (tier === "extreme") {
       if (!pi.hasSeenUser) {
-        return `Size (${uName}: ${uSize} vs known: ${known} — EXTREME): First reveal triggers genuine shock, intimidation, nervous hesitation & reluctant curiosity`;
+        return `Size (${uName}: ${uSize}${vsKnown} — EXTREME): First reveal triggers genuine shock, intimidation, nervous hesitation & reluctant curiosity`;
       }
       return `Size (${uName}: ${uSize} — EXTREME): Intimidating and overwhelming; needs slow pacing, nervousness, and hesitant adjustment`;
     }
     if (tier === "large") {
       if (!pi.hasSeenUser) {
-        return `Size (${uName}: ${uSize} vs known: ${known} — LARGE): First reveal brings surprise, nervous shyness & cautious curiosity`;
+        return `Size (${uName}: ${uSize}${vsKnown} — LARGE): First reveal brings surprise, nervous shyness & cautious curiosity`;
       }
       return `Size (${uName}: ${uSize} — LARGE): Noticeably imposing; requires comfortable pacing`;
     }
@@ -2981,8 +2981,6 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     await sleep(220);
     const openOk = await runBootstrapOpening(false);
     await sleep(220);
-    if (!getState().profile.intimacy.preferences.length) await runGenerateIntimacy();
-    await sleep(220);
     if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
     await sleep(220);
     if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
@@ -4175,8 +4173,8 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
               <div><div class="cwm-lbl">Größe</div>${sel(SIZE_IMPACTS, pi.sizeImpact, `data-set="profile.intimacy.sizeImpact"`)}</div>
             </div>
             <div class="cwm-grid c2">
-              <div><div class="cwm-lbl">Größte bekannte</div><input class="cwm-in" value="${escapeHtml(pi.biggestKnownSize)}" data-set="profile.intimacy.biggestKnownSize" placeholder="15 cm"/></div>
-              <div><div class="cwm-lbl">${escapeHtml(uName)}s Größe</div><input class="cwm-in" value="${escapeHtml(pi.userSize)}" data-set="profile.intimacy.userSize" placeholder="22 cm"/></div>
+              <div><div class="cwm-lbl">Größte bekannte</div><input class="cwm-in" value="${escapeHtml(pi.biggestKnownSize)}" data-set="profile.intimacy.biggestKnownSize" placeholder="leer = unbekannt"/></div>
+              <div><div class="cwm-lbl">${escapeHtml(uName)}s Größe</div><input class="cwm-in" value="${escapeHtml(pi.userSize)}" data-set="profile.intimacy.userSize" placeholder="leer = nicht gesetzt"/></div>
             </div>
             <div class="cwm-grid c2">
               <button type="button" class="cwm-btn cwm-btn-sm ${pi.hasSeenUser ? "cwm-btn-on" : ""}" data-act="togSeen">Gesehen: ${pi.hasSeenUser ? "JA" : "NEIN"}</button>

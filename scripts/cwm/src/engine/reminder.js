@@ -45,18 +45,19 @@
   function buildSizeGuidance(pi, uName) {
     if (!pi.userSize && pi.sizeImpact === "auto") return "";
     const tier = computeSizeTier(pi);
-    const known = pi.biggestKnownSize || "average";
+    const known = String(pi.biggestKnownSize || "").trim();
     const uSize = pi.userSize || tier;
+    const vsKnown = known ? ` vs known: ${known}` : "";
 
     if (tier === "extreme") {
       if (!pi.hasSeenUser) {
-        return `Size (${uName}: ${uSize} vs known: ${known} — EXTREME): First reveal triggers genuine shock, intimidation, nervous hesitation & reluctant curiosity`;
+        return `Size (${uName}: ${uSize}${vsKnown} — EXTREME): First reveal triggers genuine shock, intimidation, nervous hesitation & reluctant curiosity`;
       }
       return `Size (${uName}: ${uSize} — EXTREME): Intimidating and overwhelming; needs slow pacing, nervousness, and hesitant adjustment`;
     }
     if (tier === "large") {
       if (!pi.hasSeenUser) {
-        return `Size (${uName}: ${uSize} vs known: ${known} — LARGE): First reveal brings surprise, nervous shyness & cautious curiosity`;
+        return `Size (${uName}: ${uSize}${vsKnown} — LARGE): First reveal brings surprise, nervous shyness & cautious curiosity`;
       }
       return `Size (${uName}: ${uSize} — LARGE): Noticeably imposing; requires comfortable pacing`;
     }

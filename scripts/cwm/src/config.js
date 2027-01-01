@@ -1,4 +1,4 @@
-  const VERSION = "7.7.2";
+  const VERSION = "7.7.3";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -128,7 +128,7 @@
       intimacy: {
         experienceLevel: "inexperienced",
         tabooLevel: "low",
-        biggestKnownSize: "15 cm",
+        biggestKnownSize: "",
         userSize: "",
         sizeImpact: "auto",
         hasSeenUser: false,

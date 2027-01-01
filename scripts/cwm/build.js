@@ -38,12 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.7.2 (Slot-Labeled Outfit Cards, Image-Style Garments & Auto Choices)
- * - Auto Choices: AI situational quick-reply buttons run automatically with zero extra config
- * - Garment Slot Cards: removed decorative dots/bars; every item shows its exact type & worn zone
- *   (Oberteil/Oberkörper, Unterteil/Beine, Einteiler/Ganzkörper, BH/Oberkörper, Slip/Hüfte, Füße)
- *   plus the full image-prompt-style description directly on the card
- * - Keeps all v7.7.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.7.3 (No Startup Guessing for Intimacy/Sizes)
+ * - Removed hardcoded biggestKnownSize default ("15 cm" -> "")
+ * - Removed automatic runGenerateIntimacy() from full bootstrap (now strictly manual via button)
+ * - Omitted fake "vs known: average" baseline from size guidance when biggestKnownSize is empty
+ * - Keeps all v7.7.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

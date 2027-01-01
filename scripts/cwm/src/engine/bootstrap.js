@@ -333,8 +333,6 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     await sleep(220);
     const openOk = await runBootstrapOpening(false);
     await sleep(220);
-    if (!getState().profile.intimacy.preferences.length) await runGenerateIntimacy();
-    await sleep(220);
     if (getState().clothing.wardrobe.length <= 1) await runGenerateWardrobe();
     await sleep(220);
     if (!getState().clothing.underwearSets.length) await runGenerateUnderwear();
