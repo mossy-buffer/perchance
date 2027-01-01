@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.11 (Strict Outfit Gating & Mobile UI Polish)
- * - Strict clothRel Gating: word-boundary intent/topic regex scoped to user msg, sceneFocus,
- *   goal, and active session (AI prose mentioning "hoodie sleeve" no longer dumps Wardrobe)
- * - UI Polish: mobile-safe button wrapping, Turn badge in header, Attraction & Closeness in
- *   Snapshot, clean Start Cap row, 3-col Pose grid, neutral shyness delta color
- * - Keeps all v7.5.10-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.6.0 (5-Tab Mobile-First UI Refactor)
+ * - New 5-Tab Layout: Now | State | Style | World | More (replaces 13 stacked accordions)
+ * - Safer Header: Analyze & Step Back stay pinned; Re-Boot moved safely into More -> Maintenance
+ * - Cleaner Grouping: Inhibition grouped with Mood/Taboo; Image & Pose unified; Body/User moved to More
+ * - Quick Scene Bar in Now: +15m, +1h, Shower, Sleep, quick toggles, live KPIs & summary card
+ * - Zero breaking changes to saved state or actions. Zero dependencies, no native dialogs.
  */
 (function () {
   "use strict";

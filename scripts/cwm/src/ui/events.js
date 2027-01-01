@@ -11,6 +11,7 @@
       const a = b.dataset.act, s = getState();
 
       if (a === "saveModal") { handleModalSave(b.closest("[data-modal-form]")); return; }
+      else if (a === "tab") { RUNTIME.activeTab = b.dataset.t || "now"; render(true); }
       else if (a === "sec") { RUNTIME.openSections[b.dataset.k] = !RUNTIME.openSections[b.dataset.k]; render(true); }
       else if (a === "boot") runFullBootstrap(true);
       else if (a === "bootCore") runBootstrapCore(true, true);

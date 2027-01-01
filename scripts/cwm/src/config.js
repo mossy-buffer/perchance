@@ -1,4 +1,4 @@
-  const VERSION = "7.5.11";
+  const VERSION = "7.6.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -225,9 +225,11 @@
     toast: null,
     toastTimer: null,
     modal: null,
+    activeTab: "now",
     openSections: {
-      status: true, fast: false, slow: false, intimacy: false, image: false,
-      pose: false, body: false, agenda: false, clothing: false, world: false,
-      npcs: false, memory: false, debug: false
+      fast: true, slow: false, intimacy: false,
+      styleCfg: false, activeItems: true, underwear: false, wardrobe: true,
+      world: true, agenda: false, npcs: false, memory: false,
+      image: true, pose: false, body: false, debug: false
     }
   };
