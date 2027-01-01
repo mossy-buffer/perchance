@@ -38,12 +38,13 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.6.3 (German Mobile UI, Full Stats Grid & Anon Fix)
- * - getUserName Fix: ignores Perchance's "Anon"/"Anonymous" placeholder, checks character.userCharacter,
- *   and falls back cleanly to roleInstruction "Dynamic with <Name>:" before "User"
- * - Full German UI: Jetzt | Bild | Style | Stats | Mehr with clean inline SVG icons
- * - All 18 Stats visible on Jetzt in semantic color-coded 3-column micro-KPI grids (no empty bottom gap)
- * - Keeps all v7.6.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.7.0 (Visual Redesign, Unified Stats & 2-Col Style Grid)
+ * - Unified Stat Taxonomy: consistent 3-group mapping on both Jetzt and Stats
+ *   (Beziehung | Stimmung & Körper | Intim & Tabu — Hemmung/Spannung/Akku properly grouped)
+ * - Redesigned Style Tab: Hero worn-outfit chip card (outer + under unified subtly),
+ *   segmented filter (Alles | Outfits | Drunter | Profil), and sleek 2-column outfit cards
+ * - Visual Navigation: segmented pills in Stats, 2-col tile picker in More, chip selectors
+ *   for Privacy & Shot. Zero breaking changes to saved state. Zero dependencies.
  */
 (function () {
   "use strict";

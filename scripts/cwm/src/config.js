@@ -1,4 +1,4 @@
-  const VERSION = "7.6.3";
+  const VERSION = "7.7.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -226,6 +226,9 @@
     toastTimer: null,
     modal: null,
     activeTab: "now",
+    styleView: "all",
+    statsView: "mood",
+    moreView: "world",
     openSections: {
       fast: true, slow: false, intimacy: false,
       styleCfg: false, activeItems: true, underwear: false, wardrobe: true,
