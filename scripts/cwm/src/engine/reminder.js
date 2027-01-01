@@ -159,10 +159,14 @@
     const ses = f.session || {};
     const hasSession = ses.type && ses.type !== "none" && String(ses.title || "").trim();
     const activeActs = f.activities.filter((a) => a.status === "active").map((a) => a.name);
-    const lastText = getNonSystemMessages().slice(-2).map((m) => String(m.content || "").slice(-600)).join(" ");
+    const nonSysMsgs = getNonSystemMessages();
+    const lastUserMsg = [...nonSysMsgs].reverse().find((m) => m.author === "user");
+    const lastUserText = lastUserMsg ? String(lastUserMsg.content || "").slice(-600) : "";
+    const lastText = nonSysMsgs.slice(-2).map((m) => String(m.content || "").slice(-600)).join(" ");
     const ctxText = `${f.sceneFocus} ${f.agenda.currentGoal} ${hasSession ? ses.title : ""} ${activeActs.join(" ")} ${lastText}`;
+    const clothCtx = `${f.sceneFocus} ${f.agenda.currentGoal} ${hasSession ? ses.title : ""} ${activeActs.join(" ")} ${lastUserText}`;
     const clothRel = (hasSession && (ses.type === "showcase" || ses.type === "outing")) ||
-      /(outfit|cloth|kleid|klamott|anzieh|umzieh|auszieh|zieh|wear|trag|chang|dress|undress|strip|take\s+off|put\s+on|wardrobe|garderobe|schrank|closet|costume|kostüm|legging|skirt|rock|hose|pulli|pullover|jacke|bikini|swimsuit|badeanzug|lingerie|dessous|pool|beach|strand|swim|schwimm|shower|dusch|shop|einkauf|ready|sleep|schlaf|bed|bett|pajama|pyjama|schlafanzug|hoodie|shorts|jeans|catsuit|underwear|unterwäsche|bra|bh|thong|tanga|naked|nude|nackt)/i.test(ctxText);
+      /\b(outfit|outfits|clothes|clothing|wardrobe|closet|dress(?:ing|ed)?|undress|strip|naked|nude|bikini|swimsuit|swimwear|lingerie|underwear|bra|thong|pool|beach|swim(?:ming)?|shower(?:ing)?|shop(?:ping)?|try\s+on|change\s+(?:clothes|outfit|into)|put\s+on|take\s+off|wear(?:ing)?|pyjamas?|pajamas?|sleepwear|kleidung|klamotten|kleiderschrank|garderobe|anziehen|umziehen|ausziehen|zieh(?:t|st|e)?\s+(?:dir|dich|dir\s+etwas|mal|was|noch)|badeanzug|badesachen|schwimmen|strand|duschen|einkaufen|shoppen|anprobieren|unterwäsche|dessous|schlafanzug|nackt)\b/i.test(clothCtx);
     if (RUNTIME.preReplyHint) {
       blocks.push({ p: 1, t: `Immediate cue: ${RUNTIME.preReplyHint}` });
     }

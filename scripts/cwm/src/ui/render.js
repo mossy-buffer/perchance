@@ -49,6 +49,8 @@
         ${tile("Social Battery", f.agenda.socialBattery, f.agenda.socialBattery, "fast.agenda.socialBattery")}
         ${tile("Arousal", f.intimacy.arousal, f.intimacy.arousal, "fast.intimacy.arousal")}
         ${tile("Trust", r.trust, r.trust, "slow.relationship.trust")}
+        ${tile("Attraction", r.attraction, r.attraction, "slow.relationship.attraction")}
+        ${tile("Closeness", r.closeness, r.closeness, "slow.relationship.closeness")}
       </div>
       <div class="cwm-card">
         <div class="cwm-muted"><strong>${escapeHtml(uName)}:</strong> ${escapeHtml([w.locations.user.location, w.locations.user.position].filter(Boolean).join(" — "))}</div>
@@ -96,7 +98,7 @@
         ${slider("slow.relationship.attraction", "Attraction", r.attraction)}
         ${slider("slow.relationship.closeness", "Closeness", r.closeness)}
         ${slider("slow.relationship.resentment", "Resentment", r.resentment)}
-        ${slider("fast.taboo.inhibition", "Inhibition", f.taboo.inhibition)}
+        ${slider("fast.taboo.inhibition", "Inhibition (Fast)", f.taboo.inhibition)}
       </div>
       <div class="cwm-lbl">Traits (comma separated)</div>
       <input class="cwm-in" value="${escapeHtml(s.slow.traits.join(", "))}" data-csv="slow.traits"/>
@@ -162,7 +164,7 @@
 
     const poseHtml = `
       <button type="button" class="cwm-btn cwm-btn-sm ${p.locked ? "cwm-btn-p" : ""}" data-act="togPoseLock">Lock Pose: ${p.locked ? "LOCKED (Analyzer won't overwrite)" : "UNLOCKED"}</button>
-      <div class="cwm-grid c2">
+      <div class="cwm-grid c3">
         <div><div class="cwm-lbl">Subjects</div>${sel(SUBJECT_OPTIONS, p.subjects, `data-set="scene.pose.subjects"`)}</div>
         <div><div class="cwm-lbl">Orientation</div>${sel(ORIENTATION_OPTIONS, p.orientation, `data-set="scene.pose.orientation"`)}</div>
         <div><div class="cwm-lbl">Angle</div>${sel(ANGLE_OPTIONS, p.cameraAngle, `data-set="scene.pose.cameraAngle"`)}</div>
@@ -240,12 +242,9 @@
         <button type="button" class="cwm-btn" data-act="genWd" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Wardrobe (12)</button>
         <button type="button" class="cwm-btn" data-act="genUw" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Underwear (6)</button>
       </div>
-      <div class="cwm-row" style="justify-content:space-between;align-items:center;">
-        <div class="cwm-row" style="flex:1;align-items:center;gap:6px;">
-          <span class="cwm-lbl" style="white-space:nowrap;">Start Cap</span>
-          ${sel(MAX_START_ALLURE_OPTIONS, s.clothing.maxStartAllure || "auto", `data-set="clothing.maxStartAllure"`)}
-        </div>
-        <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Trim Bold</button>
+      <div class="cwm-grid c2" style="align-items:end;">
+        <div><div class="cwm-lbl">Start Cap</div>${sel(MAX_START_ALLURE_OPTIONS, s.clothing.maxStartAllure || "auto", `data-set="clothing.maxStartAllure"`)}</div>
+        <button type="button" class="cwm-btn cwm-btn-d" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Trim Bold</button>
       </div>
       ${s.clothing.lastPlan.length ? `<details class="cwm-card"><summary class="cwm-muted" style="cursor:pointer;">Last Wardrobe Blueprint (${s.clothing.lastPlan.length} slots)</summary><pre class="cwm-pre" style="margin-top:6px;">${escapeHtml(s.clothing.lastPlan.map((l, idx) => `${idx + 1}. ${l}`).join("\n"))}</pre></details>` : ""}
       <div class="cwm-row">
@@ -314,16 +313,22 @@
 
     root.innerHTML = `
       <div class="cwm-hdr">
+        <div class="cwm-row" style="justify-content:space-between;">
+          <div class="cwm-row">
+            <span class="cwm-title">${escapeHtml(chName)}</span>
+            <span class="cwm-chip" style="font-size:10px;opacity:0.75;">v${escapeHtml(VERSION)}</span>
+            <span class="cwm-chip" style="font-size:10px;">T${s.meta.turnCounter}</span>
+          </div>
+          <button type="button" class="cwm-chip cwm-chip-btn ${o.autoAnalyze ? "cwm-chip-on" : "cwm-chip-off"}" data-act="tog" data-k="autoAnalyze">Auto: ${o.autoAnalyze ? "ON" : "OFF"}</button>
+        </div>
         <div class="cwm-row">
-          <span class="cwm-title">${escapeHtml(chName)}</span>
-          <span class="cwm-chip" style="font-size:10px;opacity:0.75;">v${escapeHtml(VERSION)}</span>
           <span class="cwm-chip cwm-chip-stage">${escapeHtml(r.stage)}</span>
           <span class="cwm-chip">${escapeHtml(formatTime(w.time))}</span>
-          <button type="button" class="cwm-chip cwm-chip-btn ${o.autoAnalyze ? "cwm-chip-on" : "cwm-chip-off"}" data-act="tog" data-k="autoAnalyze">Auto: ${o.autoAnalyze ? "ON" : "OFF"}</button>
+          <span class="cwm-chip">${escapeHtml(w.privacy)}</span>
         </div>
         ${busy ? `<div class="cwm-busy"><div class="cwm-spinner"></div><span>${escapeHtml(RUNTIME.busyText || "Working…")}</span></div>` : ""}
         <div class="cwm-grid c3">
-          <button type="button" class="cwm-btn" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Re-Boot" : "Bootstrap"}</button>
+          <button type="button" class="cwm-btn ${s.meta.bootstrapped ? "cwm-btn-d" : ""}" data-act="boot" ${RUNTIME.isBootstrapping ? "disabled" : ""}>${s.meta.bootstrapped ? "Re-Boot" : "Bootstrap"}</button>
           <button type="button" class="cwm-btn cwm-btn-p" data-act="analyze">Analyze</button>
           <button type="button" class="cwm-btn" data-act="rollback" ${s.snapshots.length < 2 ? "disabled" : ""}>Step Back</button>
         </div>

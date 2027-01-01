@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.10 (Lean Reminder, In-Flight Lock & Opening User Context)
- * - In-Flight Analysis Lock: prevents duplicate State Shift cards for the same message signature
- * - Leaner Reminder: context-sorted wardrobe capped at 8, tightened Calibration/Outfit rules
- * - Opening Bootstrap: includes User description for realistic first-impression stats
- * - Single Outfit Generator: adds hiddenFrom=ai initialMessages fallback
- * - Keeps all v7.5.9-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.11 (Strict Outfit Gating & Mobile UI Polish)
+ * - Strict clothRel Gating: word-boundary intent/topic regex scoped to user msg, sceneFocus,
+ *   goal, and active session (AI prose mentioning "hoodie sleeve" no longer dumps Wardrobe)
+ * - UI Polish: mobile-safe button wrapping, Turn badge in header, Attraction & Closeness in
+ *   Snapshot, clean Start Cap row, 3-col Pose grid, neutral shyness delta color
+ * - Keeps all v7.5.10-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
