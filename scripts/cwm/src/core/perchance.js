@@ -22,18 +22,25 @@
   }
 
   const getCharName = () => getCharField("name") || "Character";
+  const isPlaceholderUserName = (v) => /^(?:user|anon|anonymous)$/i.test(String(v || "").trim());
   const getUserName = (state = null) => {
     try {
       const custom = state?.profile?.userName ? String(state.profile.userName).trim() : "";
-      if (custom) return custom;
-      const n1 = typeof oc !== "undefined" && oc.thread?.userCharacter?.name;
-      if (n1 && String(n1).trim() && String(n1).trim().toLowerCase() !== "user") return String(n1).trim();
-      const n2 = typeof oc !== "undefined" && oc.userCharacter?.name;
-      if (n2 && String(n2).trim() && String(n2).trim().toLowerCase() !== "user") return String(n2).trim();
+      if (custom && !isPlaceholderUserName(custom)) return custom;
       const saved = typeof oc !== "undefined" && oc.thread?.customData?.cwm7?.profile?.userName;
-      if (saved && String(saved).trim()) return String(saved).trim();
-      return (n1 && String(n1).trim()) || (n2 && String(n2).trim()) || "User";
-    } catch (_) { return "User"; }
+      if (saved && String(saved).trim() && !isPlaceholderUserName(saved)) return String(saved).trim();
+      const candidates = typeof oc !== "undefined"
+        ? [oc.thread?.userCharacter?.name, oc.character?.userCharacter?.name, oc.userCharacter?.name]
+        : [];
+      for (const c of candidates) {
+        const s = String(c || "").trim();
+        if (s && !isPlaceholderUserName(s)) return s;
+      }
+      const role = getCharField("roleInstruction");
+      const m = role.match(/Dynamic\s+with\s+([A-ZÄÖÜ][a-zäöüß-]{1,24})\s*:/);
+      if (m && m[1] && !isPlaceholderUserName(m[1])) return m[1];
+      return "Du";
+    } catch (_) { return "Du"; }
   };
 
   // Pure helper reused by both Leak-Guard mutation and oc.messageRenderingPipeline

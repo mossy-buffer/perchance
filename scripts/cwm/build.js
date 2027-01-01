@@ -38,11 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.6.2 (Header Safe-Zone, Samsung Dark-Mode Fix & Compact KPIs)
- * - Header Safe-Zone: reserves right-side space so Perchance's floating chat button never overlaps Step Back
- * - Samsung Browser Fix: sets color-scheme: dark so auto-darkening doesn't dim bars/chips
- * - Compact Now Tab: tighter inline KPI tiles & removed redundant Open Image button
- * - Keeps all v7.6.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.6.3 (German Mobile UI, Full Stats Grid & Anon Fix)
+ * - getUserName Fix: ignores Perchance's "Anon"/"Anonymous" placeholder, checks character.userCharacter,
+ *   and falls back cleanly to roleInstruction "Dynamic with <Name>:" before "User"
+ * - Full German UI: Jetzt | Bild | Style | Stats | Mehr with clean inline SVG icons
+ * - All 18 Stats visible on Jetzt in semantic color-coded 3-column micro-KPI grids (no empty bottom gap)
+ * - Keeps all v7.6.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
