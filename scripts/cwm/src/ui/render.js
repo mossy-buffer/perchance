@@ -38,7 +38,7 @@
       const rk = dk ? dk.split(".").pop() : "";
       const isNeutral = rk === "shyness";
       const good = NEGATIVE_STATS.has(rk) ? d < 0 : d > 0;
-      return `<div class="cwm-tile"><div class="cwm-lbl">${escapeHtml(lbl)}</div><div><span class="cwm-val">${escapeHtml(String(val))}</span>${d ? `<span class="cwm-dl ${isNeutral ? "" : (good ? "pos" : "neg")}">${d > 0 ? "+" : ""}${d}</span>` : ""}</div>${typeof pct === "number" ? `<div class="cwm-bar"><span style="width:${clamp(pct)}%"></span></div>` : ""}</div>`;
+      return `<div class="cwm-tile"><div class="cwm-tile-top"><span class="cwm-lbl">${escapeHtml(lbl)}</span><span class="cwm-val">${escapeHtml(String(val))}${d ? `<span class="cwm-dl ${isNeutral ? "" : (good ? "pos" : "neg")}">${d > 0 ? "+" : ""}${d}</span>` : ""}</span></div>${typeof pct === "number" ? `<div class="cwm-bar"><span style="width:${clamp(pct)}%"></span></div>` : ""}</div>`;
     };
 
     const wornOuterItems = s.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
@@ -83,10 +83,7 @@
           </div>
           ${w.pendingNpcEvent ? `<div style="color:#f2cc60;font-size:12px;"><strong>NPC Ping:</strong> ${escapeHtml(w.pendingNpcEvent)}</div>` : ""}
         </div>
-        <div class="cwm-grid c2">
-          <button type="button" class="cwm-btn cwm-btn-p" data-act="tab" data-t="image">Open Image</button>
-          <button type="button" class="cwm-btn" data-act="genImg" ${RUNTIME.isGeneratingImage ? "disabled" : ""}>${RUNTIME.isGeneratingImage ? "Rendering…" : "Quick Image"}</button>
-        </div>
+        <button type="button" class="cwm-btn cwm-btn-p" data-act="genImg" ${RUNTIME.isGeneratingImage ? "disabled" : ""}>${RUNTIME.isGeneratingImage ? "Rendering Image…" : "Quick Image"}</button>
         <div class="cwm-grid c4">
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15m</button>
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1h</button>

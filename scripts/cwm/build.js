@@ -38,11 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.6.1 (Mobile-First Bottom Nav & First-Class Image Tab)
- * - Dedicated Image Tab: 1-tap access with preview-first layout, Pose & Camera, and collapsible overrides
- * - Slim 1-Row Top Header: triples usable screen height on mobile (quick Analyze & Step Back buttons)
- * - Thumb-Friendly Bottom Tab Bar: Now | Image | Style | State | More with safe-area padding
- * - Toasts raised above bottom bar; larger 42-44px mobile touch targets. Zero dependencies.
+ * Perchance Character & World Manager 7.6.2 (Header Safe-Zone, Samsung Dark-Mode Fix & Compact KPIs)
+ * - Header Safe-Zone: reserves right-side space so Perchance's floating chat button never overlaps Step Back
+ * - Samsung Browser Fix: sets color-scheme: dark so auto-darkening doesn't dim bars/chips
+ * - Compact Now Tab: tighter inline KPI tiles & removed redundant Open Image button
+ * - Keeps all v7.6.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
