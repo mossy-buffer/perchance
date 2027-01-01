@@ -212,9 +212,11 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
     RUNTIME.isBootstrapping = true; RUNTIME.busyText = "Step 2/5: Opening scene, NPCs & schedule…"; render(true);
     try {
       const u = getUserName(state);
+      const uDesc = getUserDescText();
+      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
-Name: ${getCharName()} (User: ${u})
+Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
 JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"relationship":{"stage":"hostile|distant|tense|neutral|casual-banter|close-bond|romantic-tension|partners","trust":18,"affection":8,"attraction":8,"closeness":5,"resentment":0},"mood":{"valence":0,"stress":20,"shyness":18,"energy":68,"fatigue":25,"tension":18,"inhibition":62},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);

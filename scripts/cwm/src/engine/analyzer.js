@@ -75,10 +75,11 @@
       if (latestMsg.author === "ai") stripLeakedReminderFromMsg(latestMsg, state);
       const latestSig = msgSig(latestMsg, msgs.length);
 
-      if (latestSig === state.meta.lastMsgSig) {
+      if (latestSig === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
         if (!isNewAiReply) showToast("Already synced to latest message.", "info");
         return;
       }
+      RUNTIME.inFlightSig = latestSig;
 
       if (isNewAiReply && state.meta.options.antiGodmode && latestMsg.author === "ai") {
         RUNTIME.busyText = "Refining reply (Anti-Godmode)…";
@@ -185,6 +186,7 @@ Allowed keys (omit unchanged!):
       showToast("Analysis error: " + (e?.message || "unknown"), "error");
     } finally {
       RUNTIME.isProcessing = false;
+      RUNTIME.inFlightSig = "";
       RUNTIME.busyText = "";
       render(false);
       if (RUNTIME.queue.length) processQueue();

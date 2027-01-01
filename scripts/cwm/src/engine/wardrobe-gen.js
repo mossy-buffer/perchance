@@ -272,7 +272,7 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
     const desc = String(domVal ?? state.clothing.wardrobePrompt ?? "").trim();
     if (!desc) return showToast("Enter an outfit description first.", "error");
 
-    const { roleText } = getCharTexts();
+    const { roleText, initCleanText } = getCharTexts();
     const styleCtx = getStyleContext(state);
     RUNTIME.isBootstrapping = true;
     RUNTIME.busyText = "Generating custom outfit…";
@@ -281,7 +281,7 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
     try {
       const prompt = `Output ONLY valid minified JSON. No markdown.
 Create ONE specific outfit for ${getCharName()} based strictly on this request: "${desc}".
-Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || "see description"}".
+Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || extractStyleSection(initCleanText) || "see description"}".
 CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent.
 JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
 

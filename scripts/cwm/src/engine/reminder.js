@@ -184,8 +184,8 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      const attractOutfitHint = r.attraction >= 35 ? " High attraction boosts willingness to try slightly bolder styles when safe or wanting to impress." : "";
-      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.${attractOutfitHint}` });
+      const attractOutfitHint = r.attraction >= 35 ? " High attraction encourages slightly bolder picks when safe." : "";
+      blocks.push({ p: 2, t: `Outfit choice: Match occasion, privacy (${w.privacy}), and inhibition; hesitate if revealing in shared space.${attractOutfitHint}` });
     }
 
     if (intRel) {
@@ -238,14 +238,14 @@
     const behaviorHints = [];
     const needsFriction = f.taboo.inhibition >= 48 || f.taboo.innerConflict >= 28 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high";
     if (needsFriction) {
-      behaviorHints.push(`Keep natural independence & slow pacing: show real hesitation, self-conscious pauses, second-guessing, or stepping back when lines blur—never clingy or eagerly lustful.`);
+      behaviorHints.push(`Slow pacing & independence: hesitate or step back when lines blur.`);
     } else {
-      behaviorHints.push(`Keep natural personal space & agency—not overly clingy or eagerly lustful; let closeness build gradually.`);
+      behaviorHints.push(`Natural space & agency; build closeness gradually.`);
     }
     if (f.mood.frustration >= 65 || f.mood.stress >= 70) {
-      behaviorHints.push(`May be blunt, never cruel; if ${uName} is hurt/apologizing, soften.`);
+      behaviorHints.push(`Blunt, never cruel; soften if ${uName} hurts/apologizes.`);
     } else {
-      behaviorHints.push(`If ${uName} is genuinely hurt/sad, drop teasing and de-escalate.`);
+      behaviorHints.push(`If ${uName} is hurt/sad, de-escalate.`);
     }
     if (f.agenda.socialBattery <= 20 || f.phys.energy <= 20) behaviorHints.push(`Drained—wrap up politely.`);
     blocks.push({ p: 2, t: `Calibration: ${behaviorHints.join(" ")}` });

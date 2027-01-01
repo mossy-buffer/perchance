@@ -1,16 +1,16 @@
 /**
- * Perchance Character & World Manager 7.5.9 (Wardrobe Allure Cap & Auto-Trim)
- * - Wardrobe Allure Cap: maxStartAllure (auto|casual|fitted|bold|all) enforces an allure budget
- *   in Planner, Executor, and fallback plans (auto-detects tomboy/modest/starts-without cues,
- *   allowing at most 1 optional exception above cap)
- * - 1-Click Trim Bold: removes bold/revealing outfits from existing wardrobe (keeps currently worn)
- * - Keeps all v7.5.8-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.10 (Lean Reminder, In-Flight Lock & Opening User Context)
+ * - In-Flight Analysis Lock: prevents duplicate State Shift cards for the same message signature
+ * - Leaner Reminder: context-sorted wardrobe capped at 8, tightened Calibration/Outfit rules
+ * - Opening Bootstrap: includes User description for realistic first-impression stats
+ * - Single Outfit Generator: adds hiddenFrom=ai initialMessages fallback
+ * - Keeps all v7.5.9-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.9";
+  const VERSION = "7.5.10";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -30,7 +30,7 @@
   const MAX_SESSION_HISTORY = 5;
   const SUMMARY_INTERVAL = 18;
   const REMINDER_WORD_CAP = 300;
-  const MAX_WARDROBE_IN_REMINDER = 12;
+  const MAX_WARDROBE_IN_REMINDER = 8;
 
   const CLOTHING_STATUSES = ["worn", "removed", "placed", "carried", "damaged", "unknown"];
   const ALLURE_LEVELS = ["modest", "casual", "fitted", "bold", "revealing"];
@@ -222,6 +222,7 @@
   const RUNTIME = {
     queue: [],
     isProcessing: false,
+    inFlightSig: "",
     isBootstrapping: false,
     isGeneratingImage: false,
     busyText: "",
@@ -1740,8 +1741,8 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      const attractOutfitHint = r.attraction >= 35 ? " High attraction boosts willingness to try slightly bolder styles when safe or wanting to impress." : "";
-      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.${attractOutfitHint}` });
+      const attractOutfitHint = r.attraction >= 35 ? " High attraction encourages slightly bolder picks when safe." : "";
+      blocks.push({ p: 2, t: `Outfit choice: Match occasion, privacy (${w.privacy}), and inhibition; hesitate if revealing in shared space.${attractOutfitHint}` });
     }
 
     if (intRel) {
@@ -1794,14 +1795,14 @@
     const behaviorHints = [];
     const needsFriction = f.taboo.inhibition >= 48 || f.taboo.innerConflict >= 28 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high";
     if (needsFriction) {
-      behaviorHints.push(`Keep natural independence & slow pacing: show real hesitation, self-conscious pauses, second-guessing, or stepping back when lines blur—never clingy or eagerly lustful.`);
+      behaviorHints.push(`Slow pacing & independence: hesitate or step back when lines blur.`);
     } else {
-      behaviorHints.push(`Keep natural personal space & agency—not overly clingy or eagerly lustful; let closeness build gradually.`);
+      behaviorHints.push(`Natural space & agency; build closeness gradually.`);
     }
     if (f.mood.frustration >= 65 || f.mood.stress >= 70) {
-      behaviorHints.push(`May be blunt, never cruel; if ${uName} is hurt/apologizing, soften.`);
+      behaviorHints.push(`Blunt, never cruel; soften if ${uName} hurts/apologizes.`);
     } else {
-      behaviorHints.push(`If ${uName} is genuinely hurt/sad, drop teasing and de-escalate.`);
+      behaviorHints.push(`If ${uName} is hurt/sad, de-escalate.`);
     }
     if (f.agenda.socialBattery <= 20 || f.phys.energy <= 20) behaviorHints.push(`Drained—wrap up politely.`);
     blocks.push({ p: 2, t: `Calibration: ${behaviorHints.join(" ")}` });
@@ -2461,10 +2462,11 @@
       if (latestMsg.author === "ai") stripLeakedReminderFromMsg(latestMsg, state);
       const latestSig = msgSig(latestMsg, msgs.length);
 
-      if (latestSig === state.meta.lastMsgSig) {
+      if (latestSig === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
         if (!isNewAiReply) showToast("Already synced to latest message.", "info");
         return;
       }
+      RUNTIME.inFlightSig = latestSig;
 
       if (isNewAiReply && state.meta.options.antiGodmode && latestMsg.author === "ai") {
         RUNTIME.busyText = "Refining reply (Anti-Godmode)…";
@@ -2571,6 +2573,7 @@ Allowed keys (omit unchanged!):
       showToast("Analysis error: " + (e?.message || "unknown"), "error");
     } finally {
       RUNTIME.isProcessing = false;
+      RUNTIME.inFlightSig = "";
       RUNTIME.busyText = "";
       render(false);
       if (RUNTIME.queue.length) processQueue();
@@ -2792,9 +2795,11 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
     RUNTIME.isBootstrapping = true; RUNTIME.busyText = "Step 2/5: Opening scene, NPCs & schedule…"; render(true);
     try {
       const u = getUserName(state);
+      const uDesc = getUserDescText();
+      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
-Name: ${getCharName()} (User: ${u})
+Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
 JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"relationship":{"stage":"hostile|distant|tense|neutral|casual-banter|close-bond|romantic-tension|partners","trust":18,"affection":8,"attraction":8,"closeness":5,"resentment":0},"mood":{"valence":0,"stress":20,"shyness":18,"energy":68,"fatigue":25,"tension":18,"inhibition":62},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);
@@ -3196,7 +3201,7 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
     const desc = String(domVal ?? state.clothing.wardrobePrompt ?? "").trim();
     if (!desc) return showToast("Enter an outfit description first.", "error");
 
-    const { roleText } = getCharTexts();
+    const { roleText, initCleanText } = getCharTexts();
     const styleCtx = getStyleContext(state);
     RUNTIME.isBootstrapping = true;
     RUNTIME.busyText = "Generating custom outfit…";
@@ -3205,7 +3210,7 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
     try {
       const prompt = `Output ONLY valid minified JSON. No markdown.
 Create ONE specific outfit for ${getCharName()} based strictly on this request: "${desc}".
-Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || "see description"}".
+Style & color profile: "${state.clothing.styleProfile || extractStyleSection(roleText) || extractStyleSection(initCleanText) || "see description"}".
 CRITICAL: Set "allure" (modest|casual|fitted|bold|revealing), and for EVERY item fill exact color ("c"), explicit sleeve/strap/neckline/length/rise ("cut"), and fabric/fit ("mat") so image generation stays consistent.
 JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","intent":"short vibe","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length/rise","mat":"fit + fabric/finish"}]}`;
 

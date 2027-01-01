@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.9 (Wardrobe Allure Cap & Auto-Trim)
- * - Wardrobe Allure Cap: maxStartAllure (auto|casual|fitted|bold|all) enforces an allure budget
- *   in Planner, Executor, and fallback plans (auto-detects tomboy/modest/starts-without cues,
- *   allowing at most 1 optional exception above cap)
- * - 1-Click Trim Bold: removes bold/revealing outfits from existing wardrobe (keeps currently worn)
- * - Keeps all v7.5.8-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.10 (Lean Reminder, In-Flight Lock & Opening User Context)
+ * - In-Flight Analysis Lock: prevents duplicate State Shift cards for the same message signature
+ * - Leaner Reminder: context-sorted wardrobe capped at 8, tightened Calibration/Outfit rules
+ * - Opening Bootstrap: includes User description for realistic first-impression stats
+ * - Single Outfit Generator: adds hiddenFrom=ai initialMessages fallback
+ * - Keeps all v7.5.9-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

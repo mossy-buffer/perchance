@@ -1,4 +1,4 @@
-  const VERSION = "7.5.9";
+  const VERSION = "7.5.10";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -18,7 +18,7 @@
   const MAX_SESSION_HISTORY = 5;
   const SUMMARY_INTERVAL = 18;
   const REMINDER_WORD_CAP = 300;
-  const MAX_WARDROBE_IN_REMINDER = 12;
+  const MAX_WARDROBE_IN_REMINDER = 8;
 
   const CLOTHING_STATUSES = ["worn", "removed", "placed", "carried", "damaged", "unknown"];
   const ALLURE_LEVELS = ["modest", "casual", "fitted", "bold", "revealing"];
@@ -210,6 +210,7 @@
   const RUNTIME = {
     queue: [],
     isProcessing: false,
+    inFlightSig: "",
     isBootstrapping: false,
     isGeneratingImage: false,
     busyText: "",
