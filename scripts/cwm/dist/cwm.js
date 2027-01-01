@@ -1,15 +1,16 @@
 /**
- * Perchance Character & World Manager 7.5.8 (Attraction Booster Dynamics)
- * - Attraction Booster: high attraction amplifies lustMult (desire/arousal gain), nudges closeness
- *   during positive/subtle moments (leaving trust rare), adds subtle nervous pull when trust is still low,
- *   and encourages slightly bolder outfit experimentation when safe/motivated
- * - Keeps all v7.5.7-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.9 (Wardrobe Allure Cap & Auto-Trim)
+ * - Wardrobe Allure Cap: maxStartAllure (auto|casual|fitted|bold|all) enforces an allure budget
+ *   in Planner, Executor, and fallback plans (auto-detects tomboy/modest/starts-without cues,
+ *   allowing at most 1 optional exception above cap)
+ * - 1-Click Trim Bold: removes bold/revealing outfits from existing wardrobe (keeps currently worn)
+ * - Keeps all v7.5.8-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.5.8";
+  const VERSION = "7.5.9";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -33,6 +34,7 @@
 
   const CLOTHING_STATUSES = ["worn", "removed", "placed", "carried", "damaged", "unknown"];
   const ALLURE_LEVELS = ["modest", "casual", "fitted", "bold", "revealing"];
+  const MAX_START_ALLURE_OPTIONS = ["auto", "casual", "fitted", "bold", "all"];
   const OUTFIT_REACTIONS = ["", "loved", "liked", "neutral", "teased", "disliked"];
   const SESSION_TYPES = ["none", "activity", "game", "showcase", "outing"];
   const SESSION_PHASES = ["planning", "active", "paused"];
@@ -200,6 +202,7 @@
       styleProfile: "",
       dislikes: [],
       lastPlan: [],
+      maxStartAllure: "auto",
       wardrobePrompt: "",
       activeUnderwearName: "",
       lastUnderwearId: "",
@@ -429,6 +432,7 @@
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
+    if (!MAX_START_ALLURE_OPTIONS.includes(m.clothing.maxStartAllure)) m.clothing.maxStartAllure = "auto";
     if (m.clothing.outfit && m.clothing.outfit.allure) m.clothing.outfit.allure = normalizeAllure(m.clothing.outfit.allure);
     if (Array.isArray(m.clothing.wardrobe)) {
       m.clothing.wardrobe.forEach((w) => {
@@ -2926,6 +2930,31 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     return [];
   }
 
+  function resolveWardrobeAllureCap(state, styleText) {
+    const opt = state?.clothing?.maxStartAllure || "auto";
+    if (opt === "all") return { capIdx: 4, allowOneException: false, rule: "" };
+    if (opt !== "auto") {
+      const idx = ALLURE_LEVELS.indexOf(opt);
+      if (idx >= 0) {
+        return {
+          capIdx: idx,
+          allowOneException: idx < 4,
+          rule: `ALLURE CAP: Keep almost all outfits at "${opt}" or lower (at most 1 optional exception above "${opt}"). Do NOT fill the closet with bolder/revealing items.`
+        };
+      }
+    }
+    const hay = String(styleText || "");
+    const conservativeStart = /(?:starts?\s+without\s+[^.\n]{0,40}(?:bold|revealing)|without\s+bold\/revealing|early\s+(?:owned\s+)?baseline[^.\n]{0,60}(?:tomboy|relaxed|oversized|baggy|modest)|tomboy(?:ish)?|anfangs\s+[^.\n]{0,40}(?:keine|ohne)\s+[^.\n]{0,20}(?:freizügig|eng))/i.test(hay);
+    if (conservativeStart) {
+      return {
+        capIdx: 1,
+        allowOneException: true,
+        rule: `ALLURE CAP (conservative/evolving start): Almost ALL outfits MUST be "modest" or "casual" (loose, relaxed, everyday). Allow AT MOST 1 single "fitted"/"bold" exception tucked away. Ignore any "later/unlocked" revealing pieces during initial wardrobe generation!`
+      };
+    }
+    return { capIdx: 4, allowOneException: false, rule: "" };
+  }
+
   async function runGenerateWardrobe() {
     if (RUNTIME.isBootstrapping) return;
     if (typeof oc?.generateText !== "function") return showToast("oc.generateText unavailable.", "error");
@@ -2939,6 +2968,8 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     const rawDislikes = extractDislikesFallback(roleText);
     const dislikes = state.clothing.dislikes.length ? state.clothing.dislikes : (rawDislikes.length ? rawDislikes : extractDislikesFallback(initCleanText));
     const dislikesStr = dislikes.join(", ");
+    const allureCap = resolveWardrobeAllureCap(state, styleCtx);
+    let exceptionsUsed = 0;
 
     RUNTIME.isBootstrapping = true;
     let added = 0;
@@ -2950,7 +2981,7 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
 Plan a realistic, cohesive 12-outfit outer wardrobe blueprint for ${getCharName()} (no underwear here).
 Respect her Style Profile's main staples, proportions/weights, occasional casual alternatives, preferred colors, and exceptions.
 Match her Setting & lifestyle (climate, home, active, casual outings, going out, swimwear/pool if relevant, sleepwear).
-CRITICAL: Every slot MUST lock specific garment colors in "colors", explicit cuts/sleeve types in "concept", and an "allure" level (modest|casual|fitted|bold|revealing).
+${allureCap.rule ? allureCap.rule + "\n" : ""}CRITICAL: Every slot MUST lock specific garment colors in "colors", explicit cuts/sleeve types in "concept", and an "allure" level (modest|casual|fitted|bold|revealing).
 Style Profile: ${focusedStyle}
 Dislikes (NEVER include): ${dislikesStr || "none specified"}
 Setting: ${settingHint || "modern everyday life"}
@@ -2977,8 +3008,17 @@ JSON: {"plan":[{"cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allu
           })
           .filter(Boolean);
 
-        const filtered = cleaned.filter((c) => !matchesDislikes(c.concept, dislikes));
-        plan = (filtered.length >= 6 ? filtered : cleaned).slice(0, 12);
+        const filteredDis = cleaned.filter((c) => !matchesDislikes(c.concept, dislikes));
+        const baseList = filteredDis.length >= 4 ? filteredDis : cleaned;
+        let planEx = 0;
+        const capped = baseList.filter((c) => {
+          const al = c.allure || inferOutfitAllure({ name: c.concept, intendedFor: c.cat }, []);
+          const idx = ALLURE_LEVELS.indexOf(al);
+          if (idx <= allureCap.capIdx) return true;
+          if (allureCap.allowOneException && planEx < 1) { planEx++; return true; }
+          return false;
+        });
+        plan = (capped.length >= 4 ? capped : baseList).slice(0, 12);
 
         if (plan.length < 6 && attempt === 1) {
           RUNTIME.lastBootstrapError = `Planner weak/invalid JSON: ${String(raw).slice(0, 90)}`;
@@ -2989,24 +3029,38 @@ JSON: {"plan":[{"cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allu
 
       if (plan.length < 4) {
         const hasSwimCtx = /\b(pool|swim|schwimm|beach|strand|bikini|swimsuit|badeanzug)\b/i.test(`${focusedStyle} ${settingHint}`);
-        plan = [
-          { cat: "Everyday", allure: "casual", colors: "neutral palette", concept: "Primary everyday staple look #1 matching style profile" },
-          { cat: "Everyday", allure: "fitted", colors: "signature accent top, dark bottoms", concept: "Primary everyday staple look #2 matching style profile" },
-          { cat: "Everyday", allure: "casual", colors: "earth-tone top, dark bottoms", concept: "Primary everyday staple look #3 matching style profile" },
-          { cat: "Active", allure: "fitted", colors: "navy top, black bottoms", concept: "Active workout outfit matching lifestyle and style profile" },
-          { cat: "Casual", allure: "casual", colors: "soft neutral top, charcoal bottoms", concept: "Relaxed errand outfit matching style profile" },
-          { cat: "Lounge", allure: "modest", colors: "heather grey top, dark bottoms", concept: "Comfortable home lounge outfit" },
-          { cat: "Casual", allure: "casual", colors: "white top, casual bottoms", concept: "Warm-weather casual alternative matching style profile" },
-          { cat: "Going Out", allure: "bold", colors: "dark statement outfit", concept: "Going-out evening outfit faithful to style profile" },
-          { cat: "Going Out", allure: "bold", colors: "deep accent evening look", concept: "Second going-out look faithful to style profile" },
-          hasSwimCtx
-            ? { cat: "Pool", allure: "revealing", colors: "deep accent swimwear", concept: "Swimwear option #1 matching style profile" }
-            : { cat: "Casual", allure: "casual", colors: "layered neutral look", concept: "Layered outdoor outfit matching climate and setting" },
-          hasSwimCtx
-            ? { cat: "Pool", allure: "revealing", colors: "black swimwear", concept: "Swimwear option #2 matching style profile" }
-            : { cat: "Lounge", allure: "modest", colors: "warm dark lounge set", concept: "Relaxed indoor evening outfit" },
-          { cat: "Night", allure: "casual", colors: "soft pastel sleepwear", concept: "Comfortable sleepwear matching style profile" }
-        ];
+        if (allureCap.capIdx <= 1) {
+          plan = [
+            { cat: "Everyday", allure: "casual", colors: "charcoal top, dark bottoms", concept: "Relaxed oversized everyday staple #1" },
+            { cat: "Everyday", allure: "modest", colors: "olive top, dark bottoms", concept: "Loose practical everyday staple #2" },
+            { cat: "Everyday", allure: "casual", colors: "white tee, relaxed bottoms", concept: "Simple boxy tee casual look" },
+            { cat: "Active", allure: "casual", colors: "navy tee, dark joggers", concept: "Comfortable workout outfit" },
+            { cat: "Lounge", allure: "modest", colors: "heather grey hoodie, sweatpants", concept: "Oversized home lounge outfit" },
+            { cat: "Lounge", allure: "modest", colors: "black hoodie, relaxed shorts", concept: "Relaxed evening lounge set" },
+            { cat: "Casual", allure: "casual", colors: "charcoal sweater, cargo pants", concept: "Layered errand outfit" },
+            { cat: "Night", allure: "modest", colors: "soft grey oversized tee, shorts", concept: "Simple sleepwear" },
+            ...(hasSwimCtx ? [{ cat: "Pool", allure: "fitted", colors: "matte black one-piece", concept: "One tucked-away fitted swimsuit exception" }] : [])
+          ];
+        } else {
+          plan = [
+            { cat: "Everyday", allure: "casual", colors: "neutral palette", concept: "Primary everyday staple look #1 matching style profile" },
+            { cat: "Everyday", allure: "fitted", colors: "signature accent top, dark bottoms", concept: "Primary everyday staple look #2 matching style profile" },
+            { cat: "Everyday", allure: "casual", colors: "earth-tone top, dark bottoms", concept: "Primary everyday staple look #3 matching style profile" },
+            { cat: "Active", allure: "fitted", colors: "navy top, black bottoms", concept: "Active workout outfit matching lifestyle and style profile" },
+            { cat: "Casual", allure: "casual", colors: "soft neutral top, charcoal bottoms", concept: "Relaxed errand outfit matching style profile" },
+            { cat: "Lounge", allure: "modest", colors: "heather grey top, dark bottoms", concept: "Comfortable home lounge outfit" },
+            { cat: "Casual", allure: "casual", colors: "white top, casual bottoms", concept: "Warm-weather casual alternative matching style profile" },
+            { cat: "Going Out", allure: "bold", colors: "dark statement outfit", concept: "Going-out evening outfit faithful to style profile" },
+            { cat: "Going Out", allure: "bold", colors: "deep accent evening look", concept: "Second going-out look faithful to style profile" },
+            hasSwimCtx
+              ? { cat: "Pool", allure: "revealing", colors: "deep accent swimwear", concept: "Swimwear option #1 matching style profile" }
+              : { cat: "Casual", allure: "casual", colors: "layered neutral look", concept: "Layered outdoor outfit matching climate and setting" },
+            hasSwimCtx
+              ? { cat: "Pool", allure: "revealing", colors: "black swimwear", concept: "Swimwear option #2 matching style profile" }
+              : { cat: "Lounge", allure: "modest", colors: "warm dark lounge set", concept: "Relaxed indoor evening outfit" },
+            { cat: "Night", allure: "casual", colors: "soft pastel sleepwear", concept: "Comfortable sleepwear matching style profile" }
+          ];
+        }
       }
 
       state.clothing.lastPlan = plan.map((x) => `[${x.cat}${x.allure ? `, ${x.allure}` : ""}] ${x.colors ? `(${x.colors}) ` : ""}${x.concept}`);
@@ -3029,7 +3083,7 @@ Build these EXACT ${chunk.length} planned outfits for ${getCharName()} (outerwea
 Planned Outfits:
 ${numbered}
 Style & Palette: ${focusedStyle}
-${dislikesStr ? `Strictly avoid: ${dislikesStr}.` : ""}
+${allureCap.rule ? allureCap.rule + "\n" : ""}${dislikesStr ? `Strictly avoid: ${dislikesStr}.` : ""}
 STRICT ITEM RULES (so image generation stays 100% consistent):
 - Follow each planned concept and its EXACT colors.
 - Set "allure" to one of: modest | casual | fitted | bold | revealing.
@@ -3055,6 +3109,11 @@ JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Goi
               const cat = String(o.cat || o.intendedFor || chunk[idx]?.cat || "Everyday").slice(0, 40);
               const intent = String(o.intent || "").slice(0, 100);
               const allure = normalizeAllure(o.allure) || normalizeAllure(chunk[idx]?.allure) || inferOutfitAllure({ name: nm, intendedFor: cat, intent }, items);
+              const alIdx = ALLURE_LEVELS.indexOf(allure);
+              if (alIdx > allureCap.capIdx) {
+                if (allureCap.allowOneException && exceptionsUsed < 1) { exceptionsUsed++; }
+                else return;
+              }
               state.clothing.wardrobe.push({
                 id: uid("wd"), name: nm,
                 intendedFor: cat,
@@ -3074,7 +3133,7 @@ JSON: {"outfits":[{"name":"Short Title","cat":"Everyday|Active|Casual|Lounge|Goi
       }
 
       if (added > 0) {
-        addEvent(state, `Wardrobe built via Atomic Planner→Executor (+${added} outfits, total ${state.clothing.wardrobe.length}).`);
+        addEvent(state, `Wardrobe built via Atomic Planner→Executor (+${added} outfits, total ${state.clothing.wardrobe.length}${allureCap.capIdx < 4 ? `, cap=${ALLURE_LEVELS[allureCap.capIdx]}` : ""}).`);
         saveState(state, false);
         showToast(`Wardrobe ready (+${added} outfits).`, "success");
       } else {
@@ -3825,6 +3884,13 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         <button type="button" class="cwm-btn" data-act="genWd" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Wardrobe (12)</button>
         <button type="button" class="cwm-btn" data-act="genUw" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Underwear (6)</button>
       </div>
+      <div class="cwm-row" style="justify-content:space-between;align-items:center;">
+        <div class="cwm-row" style="flex:1;align-items:center;gap:6px;">
+          <span class="cwm-lbl" style="white-space:nowrap;">Start Cap</span>
+          ${sel(MAX_START_ALLURE_OPTIONS, s.clothing.maxStartAllure || "auto", `data-set="clothing.maxStartAllure"`)}
+        </div>
+        <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Trim Bold</button>
+      </div>
       ${s.clothing.lastPlan.length ? `<details class="cwm-card"><summary class="cwm-muted" style="cursor:pointer;">Last Wardrobe Blueprint (${s.clothing.lastPlan.length} slots)</summary><pre class="cwm-pre" style="margin-top:6px;">${escapeHtml(s.clothing.lastPlan.map((l, idx) => `${idx + 1}. ${l}`).join("\n"))}</pre></details>` : ""}
       <div class="cwm-row">
         <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Custom outfit description…"/>
@@ -3971,6 +4037,19 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       else if (a === "sendImg" && RUNTIME.lastImageDataUrl) { postHiddenFromAi(`<img src="${RUNTIME.lastImageDataUrl}" style="max-width:100%;border-radius:8px;display:block;"/>`); showToast("Image posted to chat.", "success"); }
       else if (a === "genInt") runGenerateIntimacy();
       else if (a === "genWd") runGenerateWardrobe();
+      else if (a === "trimBold") {
+        const curName = String(s.clothing.outfit?.name || "").toLowerCase();
+        const before = s.clothing.wardrobe.length;
+        s.clothing.wardrobe = s.clothing.wardrobe.filter((w) => {
+          if (String(w.name || "").toLowerCase() === curName) return true;
+          const al = normalizeAllure(w.allure) || inferOutfitAllure(w, w.items);
+          return al !== "bold" && al !== "revealing";
+        });
+        const removed = before - s.clothing.wardrobe.length;
+        if (removed > 0) addEvent(s, `Trimmed ${removed} bold/revealing outfits from wardrobe.`);
+        saveState(s, true); render(true);
+        showToast(removed > 0 ? `Removed ${removed} bold/revealing outfit(s).` : "No bold/revealing outfits to remove.", removed > 0 ? "success" : "info");
+      }
       else if (a === "genUw") runGenerateUnderwear();
       else if (a === "genOne") runGenerateSingleOutfit();
       else if (a === "saveWd") { saveCurrentOutfitToWardrobe(s, false); saveState(s, false); render(true); }

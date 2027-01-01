@@ -38,11 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.5.8 (Attraction Booster Dynamics)
- * - Attraction Booster: high attraction amplifies lustMult (desire/arousal gain), nudges closeness
- *   during positive/subtle moments (leaving trust rare), adds subtle nervous pull when trust is still low,
- *   and encourages slightly bolder outfit experimentation when safe/motivated
- * - Keeps all v7.5.7-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.5.9 (Wardrobe Allure Cap & Auto-Trim)
+ * - Wardrobe Allure Cap: maxStartAllure (auto|casual|fitted|bold|all) enforces an allure budget
+ *   in Planner, Executor, and fallback plans (auto-detects tomboy/modest/starts-without cues,
+ *   allowing at most 1 optional exception above cap)
+ * - 1-Click Trim Bold: removes bold/revealing outfits from existing wardrobe (keeps currently worn)
+ * - Keeps all v7.5.8-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

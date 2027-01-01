@@ -5,6 +5,7 @@
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
+    if (!MAX_START_ALLURE_OPTIONS.includes(m.clothing.maxStartAllure)) m.clothing.maxStartAllure = "auto";
     if (m.clothing.outfit && m.clothing.outfit.allure) m.clothing.outfit.allure = normalizeAllure(m.clothing.outfit.allure);
     if (Array.isArray(m.clothing.wardrobe)) {
       m.clothing.wardrobe.forEach((w) => {

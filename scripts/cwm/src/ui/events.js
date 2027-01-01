@@ -36,6 +36,19 @@
       else if (a === "sendImg" && RUNTIME.lastImageDataUrl) { postHiddenFromAi(`<img src="${RUNTIME.lastImageDataUrl}" style="max-width:100%;border-radius:8px;display:block;"/>`); showToast("Image posted to chat.", "success"); }
       else if (a === "genInt") runGenerateIntimacy();
       else if (a === "genWd") runGenerateWardrobe();
+      else if (a === "trimBold") {
+        const curName = String(s.clothing.outfit?.name || "").toLowerCase();
+        const before = s.clothing.wardrobe.length;
+        s.clothing.wardrobe = s.clothing.wardrobe.filter((w) => {
+          if (String(w.name || "").toLowerCase() === curName) return true;
+          const al = normalizeAllure(w.allure) || inferOutfitAllure(w, w.items);
+          return al !== "bold" && al !== "revealing";
+        });
+        const removed = before - s.clothing.wardrobe.length;
+        if (removed > 0) addEvent(s, `Trimmed ${removed} bold/revealing outfits from wardrobe.`);
+        saveState(s, true); render(true);
+        showToast(removed > 0 ? `Removed ${removed} bold/revealing outfit(s).` : "No bold/revealing outfits to remove.", removed > 0 ? "success" : "info");
+      }
       else if (a === "genUw") runGenerateUnderwear();
       else if (a === "genOne") runGenerateSingleOutfit();
       else if (a === "saveWd") { saveCurrentOutfitToWardrobe(s, false); saveState(s, false); render(true); }

@@ -1,4 +1,4 @@
-  const VERSION = "7.5.8";
+  const VERSION = "7.5.9";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -22,6 +22,7 @@
 
   const CLOTHING_STATUSES = ["worn", "removed", "placed", "carried", "damaged", "unknown"];
   const ALLURE_LEVELS = ["modest", "casual", "fitted", "bold", "revealing"];
+  const MAX_START_ALLURE_OPTIONS = ["auto", "casual", "fitted", "bold", "all"];
   const OUTFIT_REACTIONS = ["", "loved", "liked", "neutral", "teased", "disliked"];
   const SESSION_TYPES = ["none", "activity", "game", "showcase", "outing"];
   const SESSION_PHASES = ["planning", "active", "paused"];
@@ -189,6 +190,7 @@
       styleProfile: "",
       dislikes: [],
       lastPlan: [],
+      maxStartAllure: "auto",
       wardrobePrompt: "",
       activeUnderwearName: "",
       lastUnderwearId: "",

@@ -240,6 +240,13 @@
         <button type="button" class="cwm-btn" data-act="genWd" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Wardrobe (12)</button>
         <button type="button" class="cwm-btn" data-act="genUw" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Gen Underwear (6)</button>
       </div>
+      <div class="cwm-row" style="justify-content:space-between;align-items:center;">
+        <div class="cwm-row" style="flex:1;align-items:center;gap:6px;">
+          <span class="cwm-lbl" style="white-space:nowrap;">Start Cap</span>
+          ${sel(MAX_START_ALLURE_OPTIONS, s.clothing.maxStartAllure || "auto", `data-set="clothing.maxStartAllure"`)}
+        </div>
+        <button type="button" class="cwm-btn cwm-btn-sm cwm-btn-d" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Trim Bold</button>
+      </div>
       ${s.clothing.lastPlan.length ? `<details class="cwm-card"><summary class="cwm-muted" style="cursor:pointer;">Last Wardrobe Blueprint (${s.clothing.lastPlan.length} slots)</summary><pre class="cwm-pre" style="margin-top:6px;">${escapeHtml(s.clothing.lastPlan.map((l, idx) => `${idx + 1}. ${l}`).join("\n"))}</pre></details>` : ""}
       <div class="cwm-row">
         <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Custom outfit description…"/>
