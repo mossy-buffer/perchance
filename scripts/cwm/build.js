@@ -38,12 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.6.0 (5-Tab Mobile-First UI Refactor)
- * - New 5-Tab Layout: Now | State | Style | World | More (replaces 13 stacked accordions)
- * - Safer Header: Analyze & Step Back stay pinned; Re-Boot moved safely into More -> Maintenance
- * - Cleaner Grouping: Inhibition grouped with Mood/Taboo; Image & Pose unified; Body/User moved to More
- * - Quick Scene Bar in Now: +15m, +1h, Shower, Sleep, quick toggles, live KPIs & summary card
- * - Zero breaking changes to saved state or actions. Zero dependencies, no native dialogs.
+ * Perchance Character & World Manager 7.6.1 (Mobile-First Bottom Nav & First-Class Image Tab)
+ * - Dedicated Image Tab: 1-tap access with preview-first layout, Pose & Camera, and collapsible overrides
+ * - Slim 1-Row Top Header: triples usable screen height on mobile (quick Analyze & Step Back buttons)
+ * - Thumb-Friendly Bottom Tab Bar: Now | Image | Style | State | More with safe-area padding
+ * - Toasts raised above bottom bar; larger 42-44px mobile touch targets. Zero dependencies.
  */
 (function () {
   "use strict";

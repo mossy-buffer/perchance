@@ -1,4 +1,4 @@
-  const VERSION = "7.6.0";
+  const VERSION = "7.6.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -230,6 +230,6 @@
       fast: true, slow: false, intimacy: false,
       styleCfg: false, activeItems: true, underwear: false, wardrobe: true,
       world: true, agenda: false, npcs: false, memory: false,
-      image: true, pose: false, body: false, debug: false
+      imgAdv: false, pose: false, body: false, debug: false
     }
   };
