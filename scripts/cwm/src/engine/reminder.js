@@ -1,0 +1,260 @@
+  function buildBodySummary(b) {
+    const parts = [];
+    if (b.height) parts.push(b.height);
+    if (b.build) parts.push(b.build);
+    if (b.muscleTone >= 65) parts.push("toned/athletic");
+    else if (b.muscleTone <= 30) parts.push("slender/soft");
+
+    const addPart = (val, label, selfRegex) => {
+      const v = String(val || "").trim();
+      if (!v) return;
+      parts.push(selfRegex.test(v) ? v : `${v} ${label}`);
+    };
+    addPart(b.chest, "breasts", /\b(chest|breast|bust|boob)/i);
+    addPart(b.waist, "waist", /\bwaist\b/i);
+    addPart(b.hips, "hips", /\bhips?\b/i);
+    addPart(b.butt, "butt", /\b(butt|ass|glute|backside)/i);
+    addPart(b.thighs, "thighs", /\b(thigh|leg)/i);
+    addPart(b.shoulders, "shoulders", /\bshoulder/i);
+    if (b.distinctiveFeatures) parts.push(b.distinctiveFeatures);
+    return parts.join(", ");
+  }
+
+  function buildSizeGuidance(pi, uName) {
+    if (!pi.userSize && pi.sizeImpact === "auto") return "";
+    const tier = computeSizeTier(pi);
+    const known = pi.biggestKnownSize || "average";
+    const uSize = pi.userSize || tier;
+
+    if (tier === "extreme") {
+      if (!pi.hasSeenUser) {
+        return `Size (${uName}: ${uSize} vs known: ${known} — EXTREME): First reveal triggers genuine shock, intimidation, nervous hesitation & reluctant curiosity`;
+      }
+      return `Size (${uName}: ${uSize} — EXTREME): Intimidating and overwhelming; needs slow pacing, nervousness, and hesitant adjustment`;
+    }
+    if (tier === "large") {
+      if (!pi.hasSeenUser) {
+        return `Size (${uName}: ${uSize} vs known: ${known} — LARGE): First reveal brings surprise, nervous shyness & cautious curiosity`;
+      }
+      return `Size (${uName}: ${uSize} — LARGE): Noticeably imposing; requires comfortable pacing`;
+    }
+    return "";
+  }
+
+  function buildTabooGuidance(state) {
+    const lvl = state.profile.intimacy.tabooLevel;
+    if (lvl === "none") return "";
+    const tb = state.fast.taboo;
+    const nonPrivate = state.world.privacy !== "private";
+    const privLabel = state.world.privacy === "public" ? "in public" : "with others nearby";
+    const activePull = state.fast.intimacy.arousal >= 25 || state.fast.intimacy.desire >= 30;
+    const activeConflict = tb.innerConflict >= 25 || tb.guilt >= 25 || tb.inhibition >= 50;
+
+    if (lvl === "low") {
+      if (nonPrivate && activePull) {
+        return `Taboo (low, ${state.world.privacy}): Self-conscious nervousness ${privLabel}; pauses and checks surroundings before acting`;
+      }
+      if (activeConflict && activePull) {
+        return `Taboo (low): Mild hesitation and second-guessing when lines blur; does not rush in`;
+      }
+      return "";
+    }
+    if (lvl === "moderate") {
+      if (activeConflict || activePull) {
+        return `Taboo (moderate${tb.guilt >= 25 ? ", guilty" : ""}): Genuine inner conflict and hesitation—torn between pull and crossing a line${nonPrivate ? ` ${privLabel}` : ""}; pauses, pulls back slightly, or second-guesses before giving in`;
+      }
+      return "";
+    }
+    if (lvl === "high") {
+      if (activeConflict || state.fast.intimacy.arousal >= 15 || state.fast.intimacy.desire >= 20) {
+        return `Taboo (high${tb.guilt >= 25 ? ", strong guilt" : ""}): Heavy inner struggle and reluctance${nonPrivate ? ` ${privLabel}` : ""}—hesitates, pulls away, or voices doubt ('we shouldn't'); resists impulses rather than eagerly giving in`;
+      }
+    }
+    return "";
+  }
+
+  function buildReminder(state) {
+    const f = state.fast, s = state.slow, w = state.world, r = s.relationship, pi = state.profile.intimacy;
+    const chName = getCharName(), uName = getUserName(state);
+
+    const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
+    const closingLine = `Style: Grounded, varied prose. Move scene forward. Never act for ${uName}, mention stats, or echo these notes.`;
+
+    const blocks = [];
+
+    blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
+
+    // Only soften casual-banter when arousal is genuinely high AND inhibition is already low
+    const highActiveTension = f.intimacy.arousal >= 55 && f.taboo.inhibition < 45;
+    const stageGuide = (r.stage === "casual-banter" && highActiveTension)
+      ? "Teasing baseline currently disrupted by awkward, hesitant physical tension—still guarded, not eagerly romantic."
+      : (STAGE_GUIDES[r.stage] || STAGE_GUIDES["casual-banter"]);
+    blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide} (${state.profile.relationshipBaseline})` });
+
+    const uLoc = [w.locations.user.location, w.locations.user.position].filter(Boolean).join(" — ") || "Unknown";
+    const cLoc = [w.locations.character.location, w.locations.character.position].filter(Boolean).join(" — ") || "Unknown";
+    const proxFlags = [];
+    if (w.proximity.canSee === false) proxFlags.push("cannot see");
+    if (w.proximity.canHear === false) proxFlags.push("cannot hear");
+    if (w.proximity.canTouch === false) proxFlags.push("out of reach");
+    const proxStr = (proxFlags.length || w.proximity.description)
+      ? ` | Prox: ${[w.proximity.description, proxFlags.length ? `(${proxFlags.join(", ")})` : ""].filter(Boolean).join(" ")}`
+      : "";
+    blocks.push({ p: 1, t: `Loc: ${uName} (${uLoc}) | ${chName} (${cLoc})${proxStr}` });
+
+    const wornOuterItems = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
+    const outer = wornOuterItems.map((i) => i.condition !== "Normal" ? `${i.name} [${i.condition}]` : i.name);
+    const uw = state.clothing.items.filter((i) => i.status === "worn" && isUnderwearItem(i)).map((i) => i.name);
+    const curAllure = outer.length ? inferOutfitAllure(state.clothing.outfit, wornOuterItems) : "revealing";
+    const curOutfitTag = outer.length
+      ? formatOutfitTag({ ...state.clothing.outfit, allure: curAllure }, wornOuterItems)
+      : "[Unclothed, revealing]";
+    blocks.push({ p: 1, t: `Outfit (current truth): ${state.clothing.outfit.name} ${curOutfitTag} — ${outer.length ? outer.join(", ") : "no outer clothes"} | under: ${uw.length ? uw.join(", ") : (state.clothing.activeUnderwearName || "none")}.` });
+
+    const exposedInShared = w.privacy !== "private" && (outer.length === 0 || curAllure === "revealing" || (curAllure === "bold" && (f.taboo.inhibition >= 50 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high")));
+
+    const moodParts = [`Mood: ${f.mood.primary}`];
+    if (f.mood.stress >= 48) moodParts.push("stressed");
+    if (f.mood.frustration >= 45) moodParts.push("annoyed");
+    if (f.mood.shyness >= 40) moodParts.push("shy/self-conscious");
+    if (exposedInShared) moodParts.push(`self-conscious in ${outer.length ? curAllure : "exposed"} attire (${w.privacy})`);
+    if (f.taboo.innerConflict >= 32) moodParts.push("conflicted/hesitant");
+    if (f.taboo.guilt >= 28) moodParts.push("guilty");
+    if (f.taboo.inhibition >= 55 && (f.intimacy.arousal >= 25 || f.intimacy.desire >= 30)) moodParts.push("holding back");
+    if (f.phys.energy <= 32 || f.phys.fatigue >= 65) moodParts.push("tired");
+    if (f.agenda.socialBattery <= 22) moodParts.push("socially drained");
+    if (f.mood.primary === "Afterglow" || f.mood.primary === "Conflicted Afterglow") {
+      moodParts.push(f.taboo.guilt >= 25 ? "post-intimacy quiet/conflicted" : "post-intimacy calm");
+    } else if (f.intimacy.arousal >= 45) {
+      moodParts.push(f.intimacy.arousal >= 75 ? "strongly aroused" : "aroused");
+    } else if (f.intimacy.desire >= 45) {
+      moodParts.push("restrained physical pull");
+    }
+    if (f.phys.bodyCondition.length) moodParts.push(`Body: ${f.phys.bodyCondition.join(", ")}`);
+    blocks.push({ p: 1, t: moodParts.join(" | ") + "." });
+
+    const ses = f.session || {};
+    const hasSession = ses.type && ses.type !== "none" && String(ses.title || "").trim();
+    const activeActs = f.activities.filter((a) => a.status === "active").map((a) => a.name);
+    const lastText = getNonSystemMessages().slice(-2).map((m) => String(m.content || "").slice(-600)).join(" ");
+    const ctxText = `${f.sceneFocus} ${f.agenda.currentGoal} ${hasSession ? ses.title : ""} ${activeActs.join(" ")} ${lastText}`;
+    const clothRel = (hasSession && (ses.type === "showcase" || ses.type === "outing")) ||
+      /(outfit|cloth|kleid|klamott|anzieh|umzieh|auszieh|zieh|wear|trag|chang|dress|undress|strip|take\s+off|put\s+on|wardrobe|garderobe|schrank|closet|costume|kostüm|legging|skirt|rock|hose|pulli|pullover|jacke|bikini|swimsuit|badeanzug|lingerie|dessous|pool|beach|strand|swim|schwimm|shower|dusch|shop|einkauf|ready|sleep|schlaf|bed|bett|pajama|pyjama|schlafanzug|hoodie|shorts|jeans|catsuit|underwear|unterwäsche|bra|bh|thong|tanga|naked|nude|nackt)/i.test(ctxText);
+    if (RUNTIME.preReplyHint) {
+      blocks.push({ p: 1, t: `Immediate cue: ${RUNTIME.preReplyHint}` });
+    }
+    // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
+    const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 || outer.length === 0 ||
+      ((f.taboo.innerConflict >= 32 || f.taboo.guilt >= 28) && (f.intimacy.arousal >= 20 || f.intimacy.desire >= 25));
+
+    if (clothRel && (state.clothing.wardrobe.length > 0 || state.clothing.styleProfile)) {
+      if (state.clothing.wardrobe.length > 0) {
+        const sortedWd = sortWardrobeByContext(state.clothing.wardrobe, state, ctxText).slice(0, MAX_WARDROBE_IN_REMINDER);
+        const wdEntries = sortedWd.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`);
+        blocks.push({ p: 2, t: `Wardrobe: ${wdEntries.join("; ")}.` });
+      }
+      if (state.clothing.styleProfile) {
+        blocks.push({ p: 2, t: `Style: ${state.clothing.styleProfile.slice(0, 100).replace(/\.+$/, "")}.` });
+      }
+      blocks.push({ p: 2, t: `Outfit choice: Pick by occasion, privacy (${w.privacy}), and current inhibition—avoid unmotivated bold/revealing picks under high inhibition/taboo; show realistic self-consciousness or hesitation if revealing in semi-private/public.` });
+    }
+
+    if (intRel) {
+      const likes = pi.preferences.filter((x) => ["love", "like", "curious"].includes(x.rating)).slice(0, 3).map((x) => `${x.label}(${x.rating})`);
+      const limits = pi.preferences.filter((x) => x.rating === "hard_limit").map((x) => x.label);
+      const ip = [];
+      if (pi.experienceLevel) ip.push(`Exp: ${pi.experienceLevel}`);
+      if (pi.roleDynamics.naturalTendency) ip.push(`Role: ${pi.roleDynamics.naturalTendency}`);
+      if (likes.length && f.intimacy.arousal >= 45) ip.push(`Likes: ${likes.join(", ")}`);
+      if (limits.length) ip.push(`Hard limits (refuse): ${limits.join(", ")}`);
+      const sizeGuide = buildSizeGuidance(pi, uName);
+      if (sizeGuide && (pi.hasSeenUser || f.intimacy.arousal >= 40)) ip.push(sizeGuide);
+      const tabooGuide = buildTabooGuidance(state);
+      if (tabooGuide) ip.push(tabooGuide);
+      if (ip.length) blocks.push({ p: 2, t: `Intimacy: ${ip.join(" | ").replace(/\.+$/, "")}.` });
+    } else if (pi.tabooLevel === "moderate" || pi.tabooLevel === "high") {
+      const tabooGuide = buildTabooGuidance(state);
+      if (tabooGuide) blocks.push({ p: 2, t: `${tabooGuide}.` });
+    }
+
+    if (w.npcs.length) {
+      blocks.push({ p: 2, t: `Nearby: ${w.npcs.slice(0, 4).map((n) => `${n.name} (${n.location}${n.status ? ", " + n.status : ""})`).join("; ")}.` });
+    }
+    if (w.pendingNpcEvent) blocks.push({ p: 2, t: `Off-screen event (weave in): ${w.pendingNpcEvent}` });
+
+    const due = getDueScheduleItem(state);
+    const planParts = [];
+    if (f.agenda.currentGoal) planParts.push(`Goal: ${f.agenda.currentGoal}`);
+    if (due) planParts.push(`Due: ${due.title} (${due.time})`);
+    if (activeActs.length) planParts.push(`Doing: ${activeActs.join(", ")}`);
+    if (f.openThreads.length) planParts.push(`Open: ${f.openThreads.join("; ")}`);
+    if (planParts.length) blocks.push({ p: 2, t: planParts.join(" | ") + "." });
+
+    if (hasSession) {
+      const sp = [`Session (${ses.type}, ${ses.phase}${ses.round > 0 ? `, r${ses.round}` : ""}): ${ses.title}`];
+      if (ses.turn) sp.push(`Turn: ${ses.turn === "user" ? uName : (ses.turn === "character" ? chName : "both")}`);
+      if (ses.rules) sp.push(`Rules: ${ses.rules}`);
+      if (ses.history.length) sp.push(`Done: ${ses.history.slice(-4).join("; ")}`);
+      if (ses.note) sp.push(`Note: ${ses.note}`);
+      const tip = ses.phase === "planning"
+        ? "Align on rules/details before starting."
+        : (ses.type === "game"
+          ? "Follow rules, avoid repeating Done, hand turn clearly, scale boldness to inhibition/taboo (may decline or negotiate)."
+          : (ses.type === "showcase"
+            ? "React to feedback/ratings, avoid repeats, transition naturally between options."
+            : "Keep shared momentum and progress step by step."));
+      blocks.push({ p: 2, t: `${sp.join(" | ")}. ${tip}` });
+    }
+
+    const behaviorHints = [];
+    const needsFriction = f.taboo.inhibition >= 48 || f.taboo.innerConflict >= 28 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high";
+    if (needsFriction) {
+      behaviorHints.push(`Keep natural independence & slow pacing: show real hesitation, self-conscious pauses, second-guessing, or stepping back when lines blur—never clingy or eagerly lustful.`);
+    } else {
+      behaviorHints.push(`Keep natural personal space & agency—not overly clingy or eagerly lustful; let closeness build gradually.`);
+    }
+    if (f.mood.frustration >= 65 || f.mood.stress >= 70) {
+      behaviorHints.push(`May be blunt, never cruel; if ${uName} is hurt/apologizing, soften.`);
+    } else {
+      behaviorHints.push(`If ${uName} is genuinely hurt/sad, drop teasing and de-escalate.`);
+    }
+    if (f.agenda.socialBattery <= 20 || f.phys.energy <= 20) behaviorHints.push(`Drained—wrap up politely.`);
+    blocks.push({ p: 2, t: `Calibration: ${behaviorHints.join(" ")}` });
+
+    const recalled = retrieveRelevantMemories(state, ctxText, 3);
+    if (recalled.length) {
+      blocks.push({ p: 2, t: `Recall: ${recalled.map((m) => m.text).join(" | ")}.` });
+    }
+
+    const growth = [...s.traits.slice(-2), ...s.habits.slice(-2), ...s.learnedPrefs.slice(-2)];
+    if (growth.length) blocks.push({ p: 3, t: `Growth: ${growth.join("; ")}.` });
+    if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
+    if (f.sceneFocus) blocks.push({ p: 3, t: `Focus: ${f.sceneFocus}` });
+    if (state.memory.summary) blocks.push({ p: 3, t: `Recap: ${state.memory.summary}` });
+
+    const kept = [headerLine];
+    let wc = countWords(headerLine) + countWords(closingLine);
+    for (const tier of [1, 2, 3]) {
+      for (const b of blocks) {
+        if (b.p !== tier) continue;
+        const n = countWords(b.t);
+        if (tier === 1 || (wc + n) <= REMINDER_WORD_CAP) { kept.push(b.t); wc += n; }
+      }
+    }
+    kept.push(closingLine);
+    return `${MARKER_START}\n${kept.join("\n")}\n${MARKER_END}`;
+  }
+
+  function syncReminder(state) {
+    if (typeof oc === "undefined") return;
+    // Perchance docs: oc.character.reminderMessage affects ALL threads; prefer thread-specific override!
+    const target = oc.thread?.character || oc.character;
+    if (!target) return;
+
+    const remBlock = buildReminder(state);
+    const cur = String(target.reminderMessage || oc.character?.reminderMessage || "");
+    const s = cur.indexOf(MARKER_START), e = cur.indexOf(MARKER_END);
+    const base = (s !== -1 && e > s) ? (cur.slice(0, s) + cur.slice(e + MARKER_END.length)).trim() : cur.trim();
+    if (!state.meta.originalReminder && base) state.meta.originalReminder = base;
+    target.reminderMessage = base ? `${base}\n\n${remBlock}` : remBlock;
+  }

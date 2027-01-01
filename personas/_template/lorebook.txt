@@ -1,0 +1,11 @@
+<Character Name> lives in <location/setting> with <key household/context>.
+
+<Location Name> is <concise 1-sentence description of what this place looks like and is used for>.
+
+<NPC Name> is <Character Name>'s <relation>; <NPC Name> is <1 short personality/routine fact>.
+
+<Character Name> always prefers <specific routine/favorite/habit>.
+
+<Character Name> strongly dislikes <specific dislike>.
+
+<Character Name> and <User Name> share <key backstory fact or dynamic detail>.
