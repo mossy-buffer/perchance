@@ -7,8 +7,8 @@
 - **Name:** `Elena`
 - **Avatar URL:** *(optional portrait URL)*
 - **Reply length limit:** `1-2 paragraphs`
-- **Image Prompt Prefix:** `candid realistic photography, natural lighting, detailed skin texture`
-- **Image Prompt Suffix:** `(negativePrompt:::blurry, low quality, deformed, extra limbs, bad anatomy, cartoon, anime)` *(note: `(negativePrompt:::...)` overrides Perchance's default negative prompt instead of appending)*
+- **Image Prompt Prefix:** `Studio Ghibli inspired illustration with subtle realism, semi-realistic anime painting, warm natural lighting, soft painterly shading, detailed eyes and skin`
+- **Image Prompt Suffix:** `(negativePrompt:::blurry, low quality, deformed, extra limbs, bad anatomy, 3d render, photorealistic, harsh shadows, flat cel shading)` *(note: `(negativePrompt:::...)` overrides Perchance's default negative prompt instead of appending)*
 - **Image Prompt Triggers:**
   ```text
   Elena: 20-year-old European woman, long wavy dark brown hair, bright green eyes, fair skin, light freckles across her nose, ~170 cm, slender hourglass figure, narrow shoulders, round very firm full breasts, narrow defined waist, wide curved hips, round very firm shapely butt, slender toned thighs with clear thigh gap
