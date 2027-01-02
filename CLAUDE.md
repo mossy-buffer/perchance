@@ -10,6 +10,8 @@ Never edit `scripts/cwm/dist/cwm.js` directly — always edit under `scripts/cwm
 
 ## Layout
 - `.claude/rules/` — focused rules loaded on demand:
+  - `work-contract.md` — trace-first workflow, precedence, lifecycle coverage, self-audit, verification
+  - `coding-standards.md` — minimal scope, clear contracts, safe defaults, idempotency, UI/UX standards
   - `perchance-api.md` — documented `oc.*` API, events, pipeline, gotchas
   - `cwm-conventions.md` — zero-deps, Single Concern, backwards compatibility, context budget
   - `lorebook-format.md` — self-contained lorebook & `roleInstruction` rules
