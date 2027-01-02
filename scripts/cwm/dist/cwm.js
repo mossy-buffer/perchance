@@ -1,16 +1,13 @@
 /**
- * Perchance Character & World Manager 7.10.0 (Physical vs Romantic Attraction & Deeper Psych Cues)
- * - Separated slow.relationship.physicalAttraction (visual/physical pull) from romantic attraction
- * - physicalAttraction drives lustMult (70/30) and outfit boldness, not romantic-tension/partners alone
- * - Added moderate tension cue (>=42) and clear chemistry combinations in buildReminder
- * - Backwards-compatible migration for existing saves
- * - Keeps all v7.9.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.1 (kinkPrompt Length & Textarea Fix)
+ * - Raised onboarding kinkPrompt limit from 200 to 2000 chars and switched to textarea in Setup & Stats
+ * - Keeps all v7.10.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.10.0";
+  const VERSION = "7.10.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -3738,7 +3735,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           <option value="empty">Leer lassen (später selbst pflegen)</option>
           <option value="gen">Aus Charakter-Profil vorschlagen</option>
         </select>
-        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Hinweis für Vorlieben (füllt Vorschläge automatisch aus)"/>
+        <textarea class="cwm-ta" name="kinkPrompt" placeholder="Hinweis für Vorlieben (füllt Vorschläge automatisch aus)">${escapeHtml(state.profile.kinkPrompt)}</textarea>
         <label class="cwm-row" style="gap:8px;font-size:12.5px;color:#dbe2ea;cursor:pointer;">
           <input type="checkbox" name="genOutfits" checked style="width:18px;height:18px;accent-color:#58a6ff;"/>
           <span>Outfits & Unterwäsche beim Start erstellen</span>
@@ -3863,7 +3860,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       s.profile.intimacy.userSize = getVal("userSize").trim().slice(0, 30);
       const cap = getVal("maxStartAllure");
       if (MAX_START_ALLURE_OPTIONS.includes(cap)) s.clothing.maxStartAllure = cap;
-      s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
+      s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 2000);
       const genPreferences = getVal("prefMode") === "gen" || s.profile.kinkPrompt.length > 0;
       const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
       const wantTranslate = (s.meta.language === "de" || s.meta.language === "en") && canTranslateOpening();
@@ -4402,7 +4399,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             <input class="cwm-in" value="${escapeHtml(pi.roleDynamics.outerPersona)}" data-set="profile.intimacy.roleDynamics.outerPersona" placeholder="Äußere Rolle"/>
             <input class="cwm-in" value="${escapeHtml(pi.roleDynamics.naturalTendency)}" data-set="profile.intimacy.roleDynamics.naturalTendency" placeholder="Natürliche Tendenz"/>
           </div>
-          <input class="cwm-in" value="${escapeHtml(s.profile.kinkPrompt)}" data-set="profile.kinkPrompt" placeholder="Optionaler Hinweis für die Generierung"/>
+          <textarea class="cwm-ta" data-set="profile.kinkPrompt" placeholder="Optionaler Hinweis für die Generierung">${escapeHtml(s.profile.kinkPrompt)}</textarea>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-p" data-act="modal" data-m="prefEdit">+ Vorliebe / Limit</button>
             <button type="button" class="cwm-btn" data-act="genInt" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Vorlieben generieren</button>

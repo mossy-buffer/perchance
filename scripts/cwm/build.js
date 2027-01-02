@@ -38,12 +38,9 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.10.0 (Physical vs Romantic Attraction & Deeper Psych Cues)
- * - Separated slow.relationship.physicalAttraction (visual/physical pull) from romantic attraction
- * - physicalAttraction drives lustMult (70/30) and outfit boldness, not romantic-tension/partners alone
- * - Added moderate tension cue (>=42) and clear chemistry combinations in buildReminder
- * - Backwards-compatible migration for existing saves
- * - Keeps all v7.9.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.1 (kinkPrompt Length & Textarea Fix)
+ * - Raised onboarding kinkPrompt limit from 200 to 2000 chars and switched to textarea in Setup & Stats
+ * - Keeps all v7.10.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
