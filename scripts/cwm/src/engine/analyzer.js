@@ -17,9 +17,12 @@
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
     const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
+    const langPref = state.meta?.language || "auto";
+    const recentSample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
     try {
       const res = await oc.generateText({
-        instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain English, factual). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
+        instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain ${useGerman ? "German" : "English"}, factual, past tense). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
       });
       const txt = (typeof res === "string" ? res : (res?.text || "")).trim();
       if (txt.length > 20) {
@@ -269,6 +272,7 @@ Allowed keys (omit unchanged!):
         oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
       }
       state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
+      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
       addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
       saveState(state, true);
       showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");

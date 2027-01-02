@@ -1,15 +1,16 @@
 /**
- * Perchance Character & World Manager 7.11.0 (1-Click Zeitsprung & Auto Transition Story)
- * - Adds Zeitsprung modal on Jetzt tab (+30m/+1h/+2h/+4h/next schedule/next morning + optional hint)
- * - Advances clock & applies time decay, generates a fitting transition story automatically,
- *   and posts it to the chat with expectsReply:false
- * - Keeps all v7.10.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.12.0 (Anti-Drift Recency Anchor & Language Lock)
+ * - Moved language & latest-turn-only recency anchor to the VERY END of buildReminder()
+ * - Auto-detects German even when meta.language is "auto" so English notes never flip German chats
+ * - Rolling summary now writes in chat language and Recap is explicitly framed as past history
+ * - Expires stale sceneFocus after 4 turns so old scenes cannot hijack later turns
+ * - Keeps all v7.11.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.11.0";
+  const VERSION = "7.12.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1740,17 +1741,22 @@
     const f = state.fast, s = state.slow, w = state.world, r = s.relationship, pi = state.profile.intimacy;
     const chName = getCharName(), uName = getUserName(state);
 
+    const nonSysAll = getNonSystemMessages();
+    const recentSample = nonSysAll.slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    const langPref = state.meta?.language || "auto";
+    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useEnglish = langPref === "en";
+
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
-    const closingLine = `Style: Grounded, varied prose. Move scene forward. Never act for ${uName}, mention stats, or echo these notes.`;
+    const closingLine = useGerman
+      ? `WICHTIG: Reagiere ausschließlich auf die allerletzte Nachricht und bringe die Szene nach vorn. Wiederhole keine älteren Szenen. Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch (Prosa, Dialog, Gedanken)!`
+      : (useEnglish
+        ? `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
-    if (state.meta?.language === "de") {
-      blocks.push({ p: 1, t: `Language: Respond strictly in natural German (prose, dialogue, thoughts).` });
-    } else if (state.meta?.language === "en") {
-      blocks.push({ p: 1, t: `Language: Respond strictly in natural English (prose, dialogue, thoughts).` });
-    }
 
     // Only soften casual-banter when arousal is genuinely high AND inhibition is already low
     const highActiveTension = f.intimacy.arousal >= 55 && f.taboo.inhibition < 45;
@@ -1923,8 +1929,9 @@
     const growth = [...s.traits.slice(-2), ...s.habits.slice(-2), ...s.learnedPrefs.slice(-2)];
     if (growth.length) blocks.push({ p: 3, t: `Growth: ${growth.join("; ")}.` });
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
-    if (f.sceneFocus) blocks.push({ p: 3, t: `Focus: ${f.sceneFocus}` });
-    if (state.memory.summary) blocks.push({ p: 3, t: `Recap: ${state.memory.summary}` });
+    const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
+    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
+    if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
     const kept = [headerLine];
     let wc = countWords(headerLine) + countWords(closingLine);
@@ -2493,7 +2500,10 @@
       addUniqueCapped(state.slow.learnedPrefs, facts.newPref, MAX_SLOW_LIST);
       addMemoryArchiveEntry(state, `${getCharName()} preference: ${facts.newPref}`, ["preference"], 2);
     }
-    if (facts.sceneFocus) f.sceneFocus = String(facts.sceneFocus).trim().slice(0, 160);
+    if (facts.sceneFocus) {
+      f.sceneFocus = String(facts.sceneFocus).trim().slice(0, 160);
+      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+    }
 
     const stageChange = evaluateStageEvolution(state, hasMilestone);
     if (stageChange) {
@@ -2522,9 +2532,12 @@
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
     const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
+    const langPref = state.meta?.language || "auto";
+    const recentSample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
     try {
       const res = await oc.generateText({
-        instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain English, factual). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
+        instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain ${useGerman ? "German" : "English"}, factual, past tense). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
       });
       const txt = (typeof res === "string" ? res : (res?.text || "")).trim();
       if (txt.length > 20) {
@@ -2774,6 +2787,7 @@ Allowed keys (omit unchanged!):
         oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
       }
       state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
+      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
       addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
       saveState(state, true);
       showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");

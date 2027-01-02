@@ -100,17 +100,22 @@
     const f = state.fast, s = state.slow, w = state.world, r = s.relationship, pi = state.profile.intimacy;
     const chName = getCharName(), uName = getUserName(state);
 
+    const nonSysAll = getNonSystemMessages();
+    const recentSample = nonSysAll.slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    const langPref = state.meta?.language || "auto";
+    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useEnglish = langPref === "en";
+
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
-    const closingLine = `Style: Grounded, varied prose. Move scene forward. Never act for ${uName}, mention stats, or echo these notes.`;
+    const closingLine = useGerman
+      ? `WICHTIG: Reagiere ausschließlich auf die allerletzte Nachricht und bringe die Szene nach vorn. Wiederhole keine älteren Szenen. Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch (Prosa, Dialog, Gedanken)!`
+      : (useEnglish
+        ? `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
-    if (state.meta?.language === "de") {
-      blocks.push({ p: 1, t: `Language: Respond strictly in natural German (prose, dialogue, thoughts).` });
-    } else if (state.meta?.language === "en") {
-      blocks.push({ p: 1, t: `Language: Respond strictly in natural English (prose, dialogue, thoughts).` });
-    }
 
     // Only soften casual-banter when arousal is genuinely high AND inhibition is already low
     const highActiveTension = f.intimacy.arousal >= 55 && f.taboo.inhibition < 45;
@@ -283,8 +288,9 @@
     const growth = [...s.traits.slice(-2), ...s.habits.slice(-2), ...s.learnedPrefs.slice(-2)];
     if (growth.length) blocks.push({ p: 3, t: `Growth: ${growth.join("; ")}.` });
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
-    if (f.sceneFocus) blocks.push({ p: 3, t: `Focus: ${f.sceneFocus}` });
-    if (state.memory.summary) blocks.push({ p: 3, t: `Recap: ${state.memory.summary}` });
+    const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
+    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
+    if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
     const kept = [headerLine];
     let wc = countWords(headerLine) + countWords(closingLine);

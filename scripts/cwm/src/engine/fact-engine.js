@@ -534,7 +534,10 @@
       addUniqueCapped(state.slow.learnedPrefs, facts.newPref, MAX_SLOW_LIST);
       addMemoryArchiveEntry(state, `${getCharName()} preference: ${facts.newPref}`, ["preference"], 2);
     }
-    if (facts.sceneFocus) f.sceneFocus = String(facts.sceneFocus).trim().slice(0, 160);
+    if (facts.sceneFocus) {
+      f.sceneFocus = String(facts.sceneFocus).trim().slice(0, 160);
+      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+    }
 
     const stageChange = evaluateStageEvolution(state, hasMilestone);
     if (stageChange) {
