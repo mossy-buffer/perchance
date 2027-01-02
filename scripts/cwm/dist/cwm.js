@@ -1,16 +1,16 @@
 /**
- * Perchance Character & World Manager 7.12.0 (Anti-Drift Recency Anchor & Language Lock)
- * - Moved language & latest-turn-only recency anchor to the VERY END of buildReminder()
- * - Auto-detects German even when meta.language is "auto" so English notes never flip German chats
- * - Rolling summary now writes in chat language and Recap is explicitly framed as past history
- * - Expires stale sceneFocus after 4 turns so old scenes cannot hijack later turns
- * - Keeps all v7.11.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.13.0 (Current-Reality Anchor & Plan Expiry)
+ * - Expires stale Goal (6 turns), Doing (6 turns), and Open threads (8 turns) in buildReminder()
+ * - Clears stale sceneFocus automatically when character location changes
+ * - Embeds exact current location + worn outfit right inside the final recency anchor line
+ * - Reminds analyzer to resolve completed goals/threads when characters have already arrived
+ * - Keeps all v7.12.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.12.0";
+  const VERSION = "7.13.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1748,12 +1748,6 @@
     const useEnglish = langPref === "en";
 
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
-    const closingLine = useGerman
-      ? `WICHTIG: Reagiere ausschließlich auf die allerletzte Nachricht und bringe die Szene nach vorn. Wiederhole keine älteren Szenen. Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch (Prosa, Dialog, Gedanken)!`
-      : (useEnglish
-        ? `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
-        : `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
-
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
@@ -1882,12 +1876,16 @@
     }
     if (w.pendingNpcEvent) blocks.push({ p: 2, t: `Off-screen event (weave in): ${w.pendingNpcEvent}` });
 
+    const curT = Number(state.meta?.turnCounter) || 0;
+    const goalFresh = f.agenda.currentGoal && ((curT - (Number(state.meta?.goalTurn) || 0)) <= 6);
+    const actFresh = activeActs.length && ((curT - (Number(state.meta?.activityTurn) || 0)) <= 6);
+    const threadsFresh = f.openThreads.length && ((curT - (Number(state.meta?.threadsTurn) || 0)) <= 8);
     const due = getDueScheduleItem(state);
     const planParts = [];
-    if (f.agenda.currentGoal) planParts.push(`Goal: ${f.agenda.currentGoal}`);
+    if (goalFresh) planParts.push(`Goal: ${f.agenda.currentGoal}`);
     if (due) planParts.push(`Due: ${due.title} (${due.time})`);
-    if (activeActs.length) planParts.push(`Doing: ${activeActs.join(", ")}`);
-    if (f.openThreads.length) planParts.push(`Open: ${f.openThreads.join("; ")}`);
+    if (actFresh) planParts.push(`Doing: ${activeActs.join(", ")}`);
+    if (threadsFresh) planParts.push(`Open: ${f.openThreads.join("; ")}`);
     if (planParts.length) blocks.push({ p: 2, t: planParts.join(" | ") + "." });
 
     if (hasSession) {
@@ -1932,6 +1930,13 @@
     const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
     if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
+
+    const nowOutfitBrief = outer.length ? outer.slice(0, 3).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const closingLine = useGerman
+      ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
+      : (useEnglish
+        ? `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
     let wc = countWords(headerLine) + countWords(closingLine);
@@ -2058,6 +2063,9 @@
     }
 
     const locChanged = prevULoc !== w.locations.user.location || prevCLoc !== w.locations.character.location;
+    if (prevCLoc !== w.locations.character.location && !facts.sceneFocus && state.meta) {
+      state.meta.sceneFocusTurn = -99;
+    }
     if (isObj(facts.proximity)) {
       if (typeof facts.proximity.description === "string" && facts.proximity.description.trim()) w.proximity.description = facts.proximity.description.trim().slice(0, 140);
       for (const k of ["canSee", "canHear", "canTouch"]) {
@@ -2395,10 +2403,11 @@
       }
     }
 
+    const curTurn = Number(state.meta?.turnCounter) || 0;
     if (typeof facts.goalUpdate === "string") {
       const g = facts.goalUpdate.trim();
-      if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) f.agenda.currentGoal = "";
-      else if (g && g !== "keep") f.agenda.currentGoal = g.slice(0, 120);
+      if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) { f.agenda.currentGoal = ""; if (state.meta) state.meta.goalTurn = -99; }
+      else if (g && g !== "keep") { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
     }
 
     if (Array.isArray(facts.scheduleUpdates)) {
@@ -2418,6 +2427,7 @@
         else if (au.status === "active") f.activities.push({ id: uid("act"), name: String(au.name).slice(0, 60), status: "active" });
       });
       f.activities = f.activities.filter((a) => a.status !== "completed");
+      if (state.meta) state.meta.activityTurn = f.activities.length ? curTurn : -99;
     }
 
     if (Array.isArray(facts.threadsResolve)) {
@@ -2427,8 +2437,9 @@
         f.openThreads = f.openThreads.filter((t) => !t.toLowerCase().includes(q) && !q.includes(t.toLowerCase()));
       });
     }
-    if (Array.isArray(facts.threadsAdd)) {
+    if (Array.isArray(facts.threadsAdd) && facts.threadsAdd.length) {
       facts.threadsAdd.slice(0, 2).forEach((t) => addUniqueCapped(f.openThreads, t, MAX_OPEN_THREADS));
+      if (state.meta) state.meta.threadsTurn = curTurn;
     }
 
     if (isObj(facts.session)) {
@@ -2653,7 +2664,7 @@ RULES:
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
 - effort: set "moderate"|"high" ONLY for physically/mentally tiring activity in [NEW].
 - afterglow: set true ONLY when an intense intimate encounter clearly finishes/winds down into post-climax relaxation.
-- If ${chName} drops/cancels a plan in [NEW], set goalUpdate:"clear", scheduleUpdates status:"skipped", and threadsResolve.
+- If ${chName} drops, finishes, or already arrived for a plan in [NEW] (e.g. already at the hot tub/room/table), set goalUpdate:"clear", activityUpdates status:"completed", scheduleUpdates status:"skipped|done", and threadsResolve.
 - SHARED SESSION: for any shared plan, game, turn-based activity, showcase/comparison, or outing, use "session":{"type":"activity|game|showcase|outing","title":"","phase":"planning|active|paused","turn":"user|character|both","nextRound":true,"rules":"","addHistory":["short item done"],"note":"","end":false}. Omit if none; set "end":true when finished/dropped.
 - OUTFIT FEEDBACK: if ${uName} clearly rates or reacts to an outfit, set "outfitReaction":{"outfit":"name","reaction":"loved|liked|neutral|teased|disliked","note":"short reason"}.
 - QUICK CHOICES: ONLY if ${chName}'s latest reply asks a direct question, offers a choice/decision, or invites a turn (e.g. truth/dare, shopping/try-on, yes/no, activity choice), include "choices":["short reply 1","short reply 2"] (2-4 concise replies matching chat language). Otherwise omit "choices".

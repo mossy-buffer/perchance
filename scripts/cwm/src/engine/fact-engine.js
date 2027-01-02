@@ -92,6 +92,9 @@
     }
 
     const locChanged = prevULoc !== w.locations.user.location || prevCLoc !== w.locations.character.location;
+    if (prevCLoc !== w.locations.character.location && !facts.sceneFocus && state.meta) {
+      state.meta.sceneFocusTurn = -99;
+    }
     if (isObj(facts.proximity)) {
       if (typeof facts.proximity.description === "string" && facts.proximity.description.trim()) w.proximity.description = facts.proximity.description.trim().slice(0, 140);
       for (const k of ["canSee", "canHear", "canTouch"]) {
@@ -429,10 +432,11 @@
       }
     }
 
+    const curTurn = Number(state.meta?.turnCounter) || 0;
     if (typeof facts.goalUpdate === "string") {
       const g = facts.goalUpdate.trim();
-      if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) f.agenda.currentGoal = "";
-      else if (g && g !== "keep") f.agenda.currentGoal = g.slice(0, 120);
+      if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) { f.agenda.currentGoal = ""; if (state.meta) state.meta.goalTurn = -99; }
+      else if (g && g !== "keep") { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
     }
 
     if (Array.isArray(facts.scheduleUpdates)) {
@@ -452,6 +456,7 @@
         else if (au.status === "active") f.activities.push({ id: uid("act"), name: String(au.name).slice(0, 60), status: "active" });
       });
       f.activities = f.activities.filter((a) => a.status !== "completed");
+      if (state.meta) state.meta.activityTurn = f.activities.length ? curTurn : -99;
     }
 
     if (Array.isArray(facts.threadsResolve)) {
@@ -461,8 +466,9 @@
         f.openThreads = f.openThreads.filter((t) => !t.toLowerCase().includes(q) && !q.includes(t.toLowerCase()));
       });
     }
-    if (Array.isArray(facts.threadsAdd)) {
+    if (Array.isArray(facts.threadsAdd) && facts.threadsAdd.length) {
       facts.threadsAdd.slice(0, 2).forEach((t) => addUniqueCapped(f.openThreads, t, MAX_OPEN_THREADS));
+      if (state.meta) state.meta.threadsTurn = curTurn;
     }
 
     if (isObj(facts.session)) {

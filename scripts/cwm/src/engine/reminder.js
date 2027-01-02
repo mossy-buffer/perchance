@@ -107,12 +107,6 @@
     const useEnglish = langPref === "en";
 
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
-    const closingLine = useGerman
-      ? `WICHTIG: Reagiere ausschließlich auf die allerletzte Nachricht und bringe die Szene nach vorn. Wiederhole keine älteren Szenen. Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch (Prosa, Dialog, Gedanken)!`
-      : (useEnglish
-        ? `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
-        : `IMPORTANT: Respond ONLY to the very latest exchange and advance the scene forward. Do NOT replay older scenes. Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
-
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
@@ -241,12 +235,16 @@
     }
     if (w.pendingNpcEvent) blocks.push({ p: 2, t: `Off-screen event (weave in): ${w.pendingNpcEvent}` });
 
+    const curT = Number(state.meta?.turnCounter) || 0;
+    const goalFresh = f.agenda.currentGoal && ((curT - (Number(state.meta?.goalTurn) || 0)) <= 6);
+    const actFresh = activeActs.length && ((curT - (Number(state.meta?.activityTurn) || 0)) <= 6);
+    const threadsFresh = f.openThreads.length && ((curT - (Number(state.meta?.threadsTurn) || 0)) <= 8);
     const due = getDueScheduleItem(state);
     const planParts = [];
-    if (f.agenda.currentGoal) planParts.push(`Goal: ${f.agenda.currentGoal}`);
+    if (goalFresh) planParts.push(`Goal: ${f.agenda.currentGoal}`);
     if (due) planParts.push(`Due: ${due.title} (${due.time})`);
-    if (activeActs.length) planParts.push(`Doing: ${activeActs.join(", ")}`);
-    if (f.openThreads.length) planParts.push(`Open: ${f.openThreads.join("; ")}`);
+    if (actFresh) planParts.push(`Doing: ${activeActs.join(", ")}`);
+    if (threadsFresh) planParts.push(`Open: ${f.openThreads.join("; ")}`);
     if (planParts.length) blocks.push({ p: 2, t: planParts.join(" | ") + "." });
 
     if (hasSession) {
@@ -291,6 +289,13 @@
     const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
     if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
+
+    const nowOutfitBrief = outer.length ? outer.slice(0, 3).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const closingLine = useGerman
+      ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
+      : (useEnglish
+        ? `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
     let wc = countWords(headerLine) + countWords(closingLine);

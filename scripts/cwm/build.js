@@ -38,12 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.12.0 (Anti-Drift Recency Anchor & Language Lock)
- * - Moved language & latest-turn-only recency anchor to the VERY END of buildReminder()
- * - Auto-detects German even when meta.language is "auto" so English notes never flip German chats
- * - Rolling summary now writes in chat language and Recap is explicitly framed as past history
- * - Expires stale sceneFocus after 4 turns so old scenes cannot hijack later turns
- * - Keeps all v7.11.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.13.0 (Current-Reality Anchor & Plan Expiry)
+ * - Expires stale Goal (6 turns), Doing (6 turns), and Open threads (8 turns) in buildReminder()
+ * - Clears stale sceneFocus automatically when character location changes
+ * - Embeds exact current location + worn outfit right inside the final recency anchor line
+ * - Reminds analyzer to resolve completed goals/threads when characters have already arrived
+ * - Keeps all v7.12.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

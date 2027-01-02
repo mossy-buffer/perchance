@@ -138,7 +138,7 @@ RULES:
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
 - effort: set "moderate"|"high" ONLY for physically/mentally tiring activity in [NEW].
 - afterglow: set true ONLY when an intense intimate encounter clearly finishes/winds down into post-climax relaxation.
-- If ${chName} drops/cancels a plan in [NEW], set goalUpdate:"clear", scheduleUpdates status:"skipped", and threadsResolve.
+- If ${chName} drops, finishes, or already arrived for a plan in [NEW] (e.g. already at the hot tub/room/table), set goalUpdate:"clear", activityUpdates status:"completed", scheduleUpdates status:"skipped|done", and threadsResolve.
 - SHARED SESSION: for any shared plan, game, turn-based activity, showcase/comparison, or outing, use "session":{"type":"activity|game|showcase|outing","title":"","phase":"planning|active|paused","turn":"user|character|both","nextRound":true,"rules":"","addHistory":["short item done"],"note":"","end":false}. Omit if none; set "end":true when finished/dropped.
 - OUTFIT FEEDBACK: if ${uName} clearly rates or reacts to an outfit, set "outfitReaction":{"outfit":"name","reaction":"loved|liked|neutral|teased|disliked","note":"short reason"}.
 - QUICK CHOICES: ONLY if ${chName}'s latest reply asks a direct question, offers a choice/decision, or invites a turn (e.g. truth/dare, shopping/try-on, yes/no, activity choice), include "choices":["short reply 1","short reply 2"] (2-4 concise replies matching chat language). Otherwise omit "choices".
