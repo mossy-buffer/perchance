@@ -1,14 +1,16 @@
 /**
- * Perchance Character & World Manager 7.9.2 (User Appearance & First-Impression Attraction)
- * - Passes user description into runBootstrapOpening so initial attraction/shyness reflect first impressions
- * - Adds compact user looks cue in buildReminder during early turns or active attraction (>=25)
- * - Keeps all v7.9.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.0 (Physical vs Romantic Attraction & Deeper Psych Cues)
+ * - Separated slow.relationship.physicalAttraction (visual/physical pull) from romantic attraction
+ * - physicalAttraction drives lustMult (70/30) and outfit boldness, not romantic-tension/partners alone
+ * - Added moderate tension cue (>=42) and clear chemistry combinations in buildReminder
+ * - Backwards-compatible migration for existing saves
+ * - Keeps all v7.9.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.9.2";
+  const VERSION = "7.10.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -175,6 +177,7 @@
         trust: 45,
         affection: 40,
         attraction: 15,
+        physicalAttraction: 15,
         closeness: 35,
         resentment: 0
       },
@@ -508,6 +511,9 @@
     if (!isObj(m.meta.stagePending)) m.meta.stagePending = { target: "", streak: 0 };
     if (!Array.isArray(m.memory.archive)) m.memory.archive = [];
     if (!LANGUAGES.includes(m.meta.language)) m.meta.language = "auto";
+    if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
+      m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
+    }
     const rawMeta = oc.thread.customData.cwm7?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
@@ -636,6 +642,7 @@
       ["slow.relationship.trust", prev.slow.relationship.trust, cur.slow.relationship.trust],
       ["slow.relationship.affection", prev.slow.relationship.affection, cur.slow.relationship.affection],
       ["slow.relationship.attraction", prev.slow.relationship.attraction, cur.slow.relationship.attraction],
+      ["slow.relationship.physicalAttraction", prev.slow.relationship.physicalAttraction, cur.slow.relationship.physicalAttraction],
       ["slow.relationship.closeness", prev.slow.relationship.closeness, cur.slow.relationship.closeness],
       ["slow.relationship.resentment", prev.slow.relationship.resentment, cur.slow.relationship.resentment]
     ];
@@ -1773,8 +1780,17 @@
     const moodParts = [`Mood: ${f.mood.primary}`];
     if (f.mood.stress >= 48) moodParts.push("stressed");
     if (f.mood.frustration >= 45) moodParts.push("annoyed");
+    if (f.phys.tension >= 42 && f.mood.primary !== "Tense") moodParts.push("tense/on edge");
     if (f.mood.shyness >= 40) moodParts.push("shy/self-conscious");
-    if (r.attraction >= 30 && r.trust < 40) moodParts.push(`drawn to ${uName} despite low trust`);
+    const physAttr = Number(r.physicalAttraction) || 0;
+    const romAttr = Number(r.attraction) || 0;
+    if (physAttr >= 35 && romAttr < 30 && r.trust < 45) {
+      moodParts.push(`visually/physically drawn to ${uName} (no emotional closeness yet)`);
+    } else if ((physAttr >= 35 || romAttr >= 35) && r.trust < 40) {
+      moodParts.push(`strong pull toward ${uName} despite low trust`);
+    } else if (r.affection >= 45 && physAttr < 25 && romAttr < 25) {
+      moodParts.push(`warm, platonic closeness toward ${uName}`);
+    }
     if (exposedInShared) moodParts.push(`self-conscious in ${outer.length ? curAllure : "exposed"} attire (${w.privacy})`);
     if (f.taboo.innerConflict >= 32) moodParts.push("conflicted/hesitant");
     if (f.taboo.guilt >= 28) moodParts.push("guilty");
@@ -1823,7 +1839,7 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      const attractOutfitHint = r.attraction >= 35 ? " High attraction encourages slightly bolder picks when safe." : "";
+      const attractOutfitHint = (physAttr >= 35 || romAttr >= 35) ? " High attraction encourages slightly bolder picks when safe." : "";
       blocks.push({ p: 2, t: `Outfit choice: Match occasion, privacy (${w.privacy}), and inhibition; hesitate if revealing in shared space.${attractOutfitHint}` });
     }
 
@@ -2098,10 +2114,11 @@
       f.intimacy.desire = clamp(f.intimacy.desire - 9);
     }
 
-    // Psychodynamic brake + attraction booster: inhibition/conflict/guilt dampen lust; attraction amplifies it
+    // Psychodynamic brake + attraction booster: physical attraction drives lust faster than romantic attraction
     const tabooLvl = pi.tabooLevel || "low";
     const brakeRaw = (f.taboo.inhibition * 0.45) + (f.taboo.innerConflict * 0.35) + (f.taboo.guilt * 0.35) + (Math.max(0, f.mood.stress - 40) * 0.35) + (Math.max(0, f.phys.fatigue - 55) * 0.3);
-    const attractBoost = Math.max(0, (Number(r.attraction) || 0) - 25) * 0.008;
+    const effAttr = (Number(r.physicalAttraction) || 0) * 0.7 + (Number(r.attraction) || 0) * 0.3;
+    const attractBoost = Math.max(0, effAttr - 25) * 0.008;
     const lustMult = Math.min(1.45, Math.max(0.35, 1 - (brakeRaw / 150) + attractBoost));
 
     const sizeTier = computeSizeTier(pi);
@@ -2134,8 +2151,8 @@
     if (!pulledBack) {
       if (facts.intimacyLevel === "subtle") {
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(2 * lustMult)));
-        r.attraction = applyDampedDelta(r.attraction, 1);
-        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 2);
+        if ((Number(r.physicalAttraction) || 0) >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         if (tabooLvl === "moderate" || tabooLvl === "high") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, 4);
           f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, tabooLvl === "high" ? 6 : 3);
@@ -2144,8 +2161,9 @@
       } else if (facts.intimacyLevel === "teasing") {
         f.intimacy.arousal = applyDampedDelta(f.intimacy.arousal, Math.max(1, Math.round(5 * lustMult)));
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(4 * lustMult)));
-        r.attraction = applyDampedDelta(r.attraction, 2);
-        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 3);
+        r.attraction = applyDampedDelta(r.attraction, 1);
+        if ((Number(r.physicalAttraction) || 0) >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 0 : 1));
         if (tabooLvl !== "none") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, tabooLvl === "high" ? 7 : 4);
@@ -2157,7 +2175,8 @@
         f.intimacy.arousal = applyDampedDelta(f.intimacy.arousal, Math.max(2, Math.round((12 + (extBonus ? 4 : 0)) * lustMult)));
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(2, Math.round((8 + (extBonus ? 3 : 0)) * lustMult)));
         if (extBonus) { f.mood.shyness = applyDampedDelta(f.mood.shyness, 5); f.phys.tension = applyDampedDelta(f.phys.tension, 5); }
-        r.attraction = applyDampedDelta(r.attraction, 2);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 4);
+        r.attraction = applyDampedDelta(r.attraction, 1);
         r.closeness = applyDampedDelta(r.closeness, 2);
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 1 : (tabooLvl === "moderate" ? 2 : 3)));
         if (tabooLvl === "moderate" || tabooLvl === "high") {
@@ -2175,7 +2194,8 @@
           f.phys.tension = applyDampedDelta(f.phys.tension, 7);
           addUniqueCapped(f.phys.bodyCondition, "flushed & trembling", 4);
         }
-        r.attraction = applyDampedDelta(r.attraction, 4);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 6);
+        r.attraction = applyDampedDelta(r.attraction, 2);
         r.closeness = applyDampedDelta(r.closeness, 4);
         f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 6 + (extBonus ? 3 : 0));
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 2 : (tabooLvl === "moderate" ? 3 : 4)));
@@ -2220,7 +2240,7 @@
     if (facts.afterglow === true) applyAfterglow(state);
 
     if (facts.trustEvent === "slight_gain") { r.trust = applyDampedDelta(r.trust, 3); r.affection = applyDampedDelta(r.affection, 2); r.closeness = applyDampedDelta(r.closeness, 2); }
-    else if (facts.trustEvent === "big_gain") { r.trust = applyDampedDelta(r.trust, 10); r.affection = applyDampedDelta(r.affection, 8); r.closeness = applyDampedDelta(r.closeness, 7); r.resentment = applyDampedDelta(r.resentment, -8); }
+    else if (facts.trustEvent === "big_gain") { r.trust = applyDampedDelta(r.trust, 10); r.affection = applyDampedDelta(r.affection, 8); r.closeness = applyDampedDelta(r.closeness, 7); r.attraction = applyDampedDelta(r.attraction, 2); r.resentment = applyDampedDelta(r.resentment, -8); }
     else if (facts.trustEvent === "slight_loss") { r.trust = applyDampedDelta(r.trust, -4); r.affection = applyDampedDelta(r.affection, -2); r.resentment = applyDampedDelta(r.resentment, 3); }
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
@@ -2883,13 +2903,13 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
     try {
       const u = getUserName(state);
       const uDesc = getUserDescText();
-      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that subtly in initial "attraction" (15-35) and "shyness" while keeping "trust" low for strangers.` : "";
+      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that in initial "physicalAttraction" (20-45) and slight "shyness", while keeping romantic "attraction" (5-15) and "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
 Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
-JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"relationship":{"stage":"hostile|distant|tense|neutral|casual-banter|close-bond|romantic-tension|partners","trust":18,"affection":8,"attraction":8,"closeness":5,"resentment":0},"mood":{"valence":0,"stress":20,"shyness":18,"energy":68,"fatigue":25,"tension":18,"inhibition":62},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);
+JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"privacy":"private|semi-private|public","places":["${u}'s Bedroom","${getCharName()}'s Bedroom","Hallway","Living Room","Kitchen","Pool Patio"],"loc":{"user":"room","userPos":"position","character":"room","charPos":"position"},"proximity":{"description":"short distance note","canSee":true,"canHear":true,"canTouch":false},"relationship":{"stage":"hostile|distant|tense|neutral|casual-banter|close-bond|romantic-tension|partners","trust":18,"affection":8,"attraction":8,"physicalAttraction":15,"closeness":5,"resentment":0},"mood":{"valence":0,"stress":20,"shyness":18,"energy":68,"fatigue":25,"tension":18,"inhibition":62},"outfit":{"name":"Outfit Name","cat":"Everyday|Active|Casual|Lounge|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve type neckline length/rise","mat":"fabric and fit"}]},"openThreads":[],"schedule":[{"time":"21:00","title":"plan"}],"npcs":[{"name":"Parents","relation":"family","location":"Living Room","status":"relaxing"}],"sceneFocus":"1 short sentence"}`, true);
       if (p) {
         if (isObj(p.worldTime)) {
           if (p.worldTime.year) state.world.time.year = clamp(p.worldTime.year, 1900, 2200);
@@ -2911,7 +2931,7 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
           for (const k of ["canSee", "canHear", "canTouch"]) if ([true, false, null].includes(p.proximity[k])) state.world.proximity[k] = p.proximity[k];
         }
         if (isObj(p.relationship)) {
-          for (const k of ["trust", "affection", "attraction", "closeness", "resentment"]) {
+          for (const k of ["trust", "affection", "attraction", "physicalAttraction", "closeness", "resentment"]) {
             if (Number.isFinite(Number(p.relationship[k]))) state.slow.relationship[k] = clamp(p.relationship[k], 0, 100);
           }
           state.slow.relationship.stage = computeCandidateStage(state.slow.relationship);
@@ -4086,7 +4106,8 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         <div class="cwm-grid c2">
           ${tile("Vertrauen", r.trust, r.trust, "slow.relationship.trust", "ok")}
           ${tile("Zuneigung", r.affection, r.affection, "slow.relationship.affection", "ok")}
-          ${tile("Anziehung", r.attraction, r.attraction, "slow.relationship.attraction", "love")}
+          ${tile("Körperliche Anziehung", r.physicalAttraction, r.physicalAttraction, "slow.relationship.physicalAttraction", "love")}
+          ${tile("Romantische Anziehung", r.attraction, r.attraction, "slow.relationship.attraction", "purp")}
           ${tile("Nähe", r.closeness, r.closeness, "slow.relationship.closeness", "")}
           ${tile("Groll", r.resentment, r.resentment, "slow.relationship.resentment", "bad")}
           ${tile("Stimmung", f.mood.primary, null, null, "")}
@@ -4334,7 +4355,8 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           <div class="cwm-grid c2">
             ${slider("slow.relationship.trust", "Vertrauen", r.trust)}
             ${slider("slow.relationship.affection", "Zuneigung", r.affection)}
-            ${slider("slow.relationship.attraction", "Anziehung", r.attraction)}
+            ${slider("slow.relationship.physicalAttraction", "Körperliche Anziehung", r.physicalAttraction)}
+            ${slider("slow.relationship.attraction", "Romantische Anziehung", r.attraction)}
             ${slider("slow.relationship.closeness", "Nähe", r.closeness)}
             ${slider("slow.relationship.resentment", "Groll", r.resentment)}
           </div>

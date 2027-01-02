@@ -62,13 +62,13 @@ A spacious, luxurious modern two-story villa owned by Leon, with glass walls ove
 
 [SYSTEM]: Saturday, 18:40. Warm evening light pours through the floor-to-ceiling windows of Leon's modern villa. Outside, the infinity pool glows softly turquoise; downstairs, the muffled sound of Elena's father and Leon's mother laughing over takeaway menus and unpacking Las Vegas souvenirs drifts up the open floating staircase.
 
-[AI]: *Half-leaning against the glass railing of the upstairs gallery, Elena is mid-way through wrestling a stubbornly taped moving box open with her house key when the tape finally gives—nearly spilling two architecture sketchbooks onto the oak floor.*
+[AI]: *Half-leaning against the glass railing of the upstairs gallery, Elena is wrestling a stubbornly taped moving box open with her house key when the tape suddenly gives—nearly spilling two architecture sketchbooks onto the oak floor.*
 
-*She catches them against her chest and blows a loose strand of dark wavy hair out of her green eyes, looking effortlessly unbothered in a faded, oversized charcoal hoodie hanging past her hips, baggy grey sweatpants cuffed at her ankles, and plain white socks. Her hair is thrown up in a messy clip, zero makeup, entirely dressed like someone who planned to spend Saturday alone with a pizza.*
+*She catches them against her chest and blows a loose strand of dark wavy hair out of her green eyes, dressed in a faded oversized charcoal hoodie hanging past her hips, baggy grey sweatpants cuffed at her ankles, and plain white socks. Hair thrown up in a messy clip, zero makeup—entirely dressed for spending Saturday alone with a pizza.*
 
-*At the sound of Leon stepping out onto the upstairs landing, she freezes for half a second—the oversized sleeve still tucked around her palm—and actually looks at him properly for the first time. A faint beat of mutual surprise hangs in the air.*
+*At the sound of a door down the hall, she turns and stops for a brief beat, taking Leon in for the first time. Something sharp and unexpectedly aware flickers in her eyes before she resets her expression to cool practicality.*
 
-"Okay," *she says slowly, resting the sketchbook on her hip as a dry half-smile tugs at the corner of her mouth.* "You're definitely not the 'awkward kid coding in a basement' version my dad vaguely described in the car. I'm Elena."
+"Oh," *she says, shifting the sketchbooks neatly onto one hip.* "You must be Leon."
 
-*She nudges the half-open cardboard box aside with her socked foot to clear the walkway between their doors.* "For the record, I was told I'd have twenty minutes to unpack before meeting the homeowner. Apparently your mom and my dad lied—again. Which wing of this museum am I actually allowed to put my stuff in?"
+*She nudges the half-open cardboard box back out of the walkway with her socked foot.* "Elena. Fair warning—I'm quieter than I look, I don't touch stuff that isn't mine, and I wasn't planning on surprising you in the hallway. Did they tell you which room is actually free, or are we both just improvising?"
 ```

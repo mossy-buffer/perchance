@@ -38,10 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.9.2 (User Appearance & First-Impression Attraction)
- * - Passes user description into runBootstrapOpening so initial attraction/shyness reflect first impressions
- * - Adds compact user looks cue in buildReminder during early turns or active attraction (>=25)
- * - Keeps all v7.9.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.0 (Physical vs Romantic Attraction & Deeper Psych Cues)
+ * - Separated slow.relationship.physicalAttraction (visual/physical pull) from romantic attraction
+ * - physicalAttraction drives lustMult (70/30) and outfit boldness, not romantic-tension/partners alone
+ * - Added moderate tension cue (>=42) and clear chemistry combinations in buildReminder
+ * - Backwards-compatible migration for existing saves
+ * - Keeps all v7.9.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

@@ -126,7 +126,8 @@
         <div class="cwm-grid c2">
           ${tile("Vertrauen", r.trust, r.trust, "slow.relationship.trust", "ok")}
           ${tile("Zuneigung", r.affection, r.affection, "slow.relationship.affection", "ok")}
-          ${tile("Anziehung", r.attraction, r.attraction, "slow.relationship.attraction", "love")}
+          ${tile("Körperliche Anziehung", r.physicalAttraction, r.physicalAttraction, "slow.relationship.physicalAttraction", "love")}
+          ${tile("Romantische Anziehung", r.attraction, r.attraction, "slow.relationship.attraction", "purp")}
           ${tile("Nähe", r.closeness, r.closeness, "slow.relationship.closeness", "")}
           ${tile("Groll", r.resentment, r.resentment, "slow.relationship.resentment", "bad")}
           ${tile("Stimmung", f.mood.primary, null, null, "")}
@@ -374,7 +375,8 @@
           <div class="cwm-grid c2">
             ${slider("slow.relationship.trust", "Vertrauen", r.trust)}
             ${slider("slow.relationship.affection", "Zuneigung", r.affection)}
-            ${slider("slow.relationship.attraction", "Anziehung", r.attraction)}
+            ${slider("slow.relationship.physicalAttraction", "Körperliche Anziehung", r.physicalAttraction)}
+            ${slider("slow.relationship.attraction", "Romantische Anziehung", r.attraction)}
             ${slider("slow.relationship.closeness", "Nähe", r.closeness)}
             ${slider("slow.relationship.resentment", "Groll", r.resentment)}
           </div>

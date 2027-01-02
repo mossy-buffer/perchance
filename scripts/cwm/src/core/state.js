@@ -32,6 +32,9 @@
     if (!isObj(m.meta.stagePending)) m.meta.stagePending = { target: "", streak: 0 };
     if (!Array.isArray(m.memory.archive)) m.memory.archive = [];
     if (!LANGUAGES.includes(m.meta.language)) m.meta.language = "auto";
+    if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
+      m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
+    }
     const rawMeta = oc.thread.customData.cwm7?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
@@ -160,6 +163,7 @@
       ["slow.relationship.trust", prev.slow.relationship.trust, cur.slow.relationship.trust],
       ["slow.relationship.affection", prev.slow.relationship.affection, cur.slow.relationship.affection],
       ["slow.relationship.attraction", prev.slow.relationship.attraction, cur.slow.relationship.attraction],
+      ["slow.relationship.physicalAttraction", prev.slow.relationship.physicalAttraction, cur.slow.relationship.physicalAttraction],
       ["slow.relationship.closeness", prev.slow.relationship.closeness, cur.slow.relationship.closeness],
       ["slow.relationship.resentment", prev.slow.relationship.resentment, cur.slow.relationship.resentment]
     ];

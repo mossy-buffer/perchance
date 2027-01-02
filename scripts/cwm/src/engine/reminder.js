@@ -150,8 +150,17 @@
     const moodParts = [`Mood: ${f.mood.primary}`];
     if (f.mood.stress >= 48) moodParts.push("stressed");
     if (f.mood.frustration >= 45) moodParts.push("annoyed");
+    if (f.phys.tension >= 42 && f.mood.primary !== "Tense") moodParts.push("tense/on edge");
     if (f.mood.shyness >= 40) moodParts.push("shy/self-conscious");
-    if (r.attraction >= 30 && r.trust < 40) moodParts.push(`drawn to ${uName} despite low trust`);
+    const physAttr = Number(r.physicalAttraction) || 0;
+    const romAttr = Number(r.attraction) || 0;
+    if (physAttr >= 35 && romAttr < 30 && r.trust < 45) {
+      moodParts.push(`visually/physically drawn to ${uName} (no emotional closeness yet)`);
+    } else if ((physAttr >= 35 || romAttr >= 35) && r.trust < 40) {
+      moodParts.push(`strong pull toward ${uName} despite low trust`);
+    } else if (r.affection >= 45 && physAttr < 25 && romAttr < 25) {
+      moodParts.push(`warm, platonic closeness toward ${uName}`);
+    }
     if (exposedInShared) moodParts.push(`self-conscious in ${outer.length ? curAllure : "exposed"} attire (${w.privacy})`);
     if (f.taboo.innerConflict >= 32) moodParts.push("conflicted/hesitant");
     if (f.taboo.guilt >= 28) moodParts.push("guilty");
@@ -200,7 +209,7 @@
         const spTrim = spRaw.length > 100 ? spRaw.slice(0, 100).replace(/\s+\S*$/, "") : spRaw;
         if (spTrim) blocks.push({ p: 2, t: `Wardrobe style: ${spTrim}.` });
       }
-      const attractOutfitHint = r.attraction >= 35 ? " High attraction encourages slightly bolder picks when safe." : "";
+      const attractOutfitHint = (physAttr >= 35 || romAttr >= 35) ? " High attraction encourages slightly bolder picks when safe." : "";
       blocks.push({ p: 2, t: `Outfit choice: Match occasion, privacy (${w.privacy}), and inhibition; hesitate if revealing in shared space.${attractOutfitHint}` });
     }
 

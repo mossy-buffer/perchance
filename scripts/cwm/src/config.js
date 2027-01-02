@@ -1,4 +1,4 @@
-  const VERSION = "7.9.2";
+  const VERSION = "7.10.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -165,6 +165,7 @@
         trust: 45,
         affection: 40,
         attraction: 15,
+        physicalAttraction: 15,
         closeness: 35,
         resentment: 0
       },

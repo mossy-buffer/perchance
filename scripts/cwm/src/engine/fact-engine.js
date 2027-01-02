@@ -168,10 +168,11 @@
       f.intimacy.desire = clamp(f.intimacy.desire - 9);
     }
 
-    // Psychodynamic brake + attraction booster: inhibition/conflict/guilt dampen lust; attraction amplifies it
+    // Psychodynamic brake + attraction booster: physical attraction drives lust faster than romantic attraction
     const tabooLvl = pi.tabooLevel || "low";
     const brakeRaw = (f.taboo.inhibition * 0.45) + (f.taboo.innerConflict * 0.35) + (f.taboo.guilt * 0.35) + (Math.max(0, f.mood.stress - 40) * 0.35) + (Math.max(0, f.phys.fatigue - 55) * 0.3);
-    const attractBoost = Math.max(0, (Number(r.attraction) || 0) - 25) * 0.008;
+    const effAttr = (Number(r.physicalAttraction) || 0) * 0.7 + (Number(r.attraction) || 0) * 0.3;
+    const attractBoost = Math.max(0, effAttr - 25) * 0.008;
     const lustMult = Math.min(1.45, Math.max(0.35, 1 - (brakeRaw / 150) + attractBoost));
 
     const sizeTier = computeSizeTier(pi);
@@ -204,8 +205,8 @@
     if (!pulledBack) {
       if (facts.intimacyLevel === "subtle") {
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(2 * lustMult)));
-        r.attraction = applyDampedDelta(r.attraction, 1);
-        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 2);
+        if ((Number(r.physicalAttraction) || 0) >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         if (tabooLvl === "moderate" || tabooLvl === "high") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, 4);
           f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, tabooLvl === "high" ? 6 : 3);
@@ -214,8 +215,9 @@
       } else if (facts.intimacyLevel === "teasing") {
         f.intimacy.arousal = applyDampedDelta(f.intimacy.arousal, Math.max(1, Math.round(5 * lustMult)));
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(1, Math.round(4 * lustMult)));
-        r.attraction = applyDampedDelta(r.attraction, 2);
-        if (r.attraction >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 3);
+        r.attraction = applyDampedDelta(r.attraction, 1);
+        if ((Number(r.physicalAttraction) || 0) >= 35) r.closeness = applyDampedDelta(r.closeness, 1);
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 0 : 1));
         if (tabooLvl !== "none") {
           f.mood.shyness = applyDampedDelta(f.mood.shyness, tabooLvl === "high" ? 7 : 4);
@@ -227,7 +229,8 @@
         f.intimacy.arousal = applyDampedDelta(f.intimacy.arousal, Math.max(2, Math.round((12 + (extBonus ? 4 : 0)) * lustMult)));
         f.intimacy.desire = applyDampedDelta(f.intimacy.desire, Math.max(2, Math.round((8 + (extBonus ? 3 : 0)) * lustMult)));
         if (extBonus) { f.mood.shyness = applyDampedDelta(f.mood.shyness, 5); f.phys.tension = applyDampedDelta(f.phys.tension, 5); }
-        r.attraction = applyDampedDelta(r.attraction, 2);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 4);
+        r.attraction = applyDampedDelta(r.attraction, 1);
         r.closeness = applyDampedDelta(r.closeness, 2);
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 1 : (tabooLvl === "moderate" ? 2 : 3)));
         if (tabooLvl === "moderate" || tabooLvl === "high") {
@@ -245,7 +248,8 @@
           f.phys.tension = applyDampedDelta(f.phys.tension, 7);
           addUniqueCapped(f.phys.bodyCondition, "flushed & trembling", 4);
         }
-        r.attraction = applyDampedDelta(r.attraction, 4);
+        r.physicalAttraction = applyDampedDelta(r.physicalAttraction, 6);
+        r.attraction = applyDampedDelta(r.attraction, 2);
         r.closeness = applyDampedDelta(r.closeness, 4);
         f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 6 + (extBonus ? 3 : 0));
         f.taboo.inhibition = clamp(f.taboo.inhibition - (tabooLvl === "high" ? 2 : (tabooLvl === "moderate" ? 3 : 4)));
@@ -290,7 +294,7 @@
     if (facts.afterglow === true) applyAfterglow(state);
 
     if (facts.trustEvent === "slight_gain") { r.trust = applyDampedDelta(r.trust, 3); r.affection = applyDampedDelta(r.affection, 2); r.closeness = applyDampedDelta(r.closeness, 2); }
-    else if (facts.trustEvent === "big_gain") { r.trust = applyDampedDelta(r.trust, 10); r.affection = applyDampedDelta(r.affection, 8); r.closeness = applyDampedDelta(r.closeness, 7); r.resentment = applyDampedDelta(r.resentment, -8); }
+    else if (facts.trustEvent === "big_gain") { r.trust = applyDampedDelta(r.trust, 10); r.affection = applyDampedDelta(r.affection, 8); r.closeness = applyDampedDelta(r.closeness, 7); r.attraction = applyDampedDelta(r.attraction, 2); r.resentment = applyDampedDelta(r.resentment, -8); }
     else if (facts.trustEvent === "slight_loss") { r.trust = applyDampedDelta(r.trust, -4); r.affection = applyDampedDelta(r.affection, -2); r.resentment = applyDampedDelta(r.resentment, 3); }
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
