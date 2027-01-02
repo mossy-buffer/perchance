@@ -135,15 +135,24 @@
     blocks.push({ p: 1, t: `Loc: ${uName} (${uLoc}) | ${chName} (${cLoc})${proxStr}` });
 
     const wornOuterItems = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
+    const hasRemovedOuter = state.clothing.items.some((i) => i.status === "removed" && !isUnderwearItem(i));
     const outer = wornOuterItems.map((i) => i.condition !== "Normal" ? `${i.name} [${i.condition}]` : i.name);
     const uw = state.clothing.items.filter((i) => i.status === "worn" && isUnderwearItem(i)).map((i) => i.name);
-    const curAllure = outer.length ? inferOutfitAllure(state.clothing.outfit, wornOuterItems) : "revealing";
+    const isExplicitlyUnclothed = outer.length === 0 && (
+      /^unclothed$/i.test(String(state.clothing.outfit.name || "").trim()) ||
+      hasRemovedOuter
+    );
+    const isOutfitUnset = outer.length === 0 && !isExplicitlyUnclothed;
+    const curAllure = outer.length ? inferOutfitAllure(state.clothing.outfit, wornOuterItems) : (isExplicitlyUnclothed ? "revealing" : "casual");
     const curOutfitTag = outer.length
       ? formatOutfitTag({ ...state.clothing.outfit, allure: curAllure }, wornOuterItems)
-      : "[Unclothed, revealing]";
-    blocks.push({ p: 1, t: `Outfit (current truth): ${state.clothing.outfit.name} ${curOutfitTag} — ${outer.length ? outer.join(", ") : "no outer clothes"} | under: ${uw.length ? uw.join(", ") : (state.clothing.activeUnderwearName || "none")}.` });
+      : (isExplicitlyUnclothed ? "[Unclothed, revealing]" : "[not set]");
+    const outerDesc = outer.length
+      ? outer.join(", ")
+      : (isExplicitlyUnclothed ? "no outer clothes" : "not set — follow chat context");
+    blocks.push({ p: 1, t: `Outfit (current truth): ${state.clothing.outfit.name} ${curOutfitTag} — ${outerDesc} | under: ${uw.length ? uw.join(", ") : (state.clothing.activeUnderwearName || "none")}.` });
 
-    const exposedInShared = w.privacy !== "private" && (outer.length === 0 || curAllure === "revealing" || (curAllure === "bold" && (f.taboo.inhibition >= 50 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high")));
+    const exposedInShared = w.privacy !== "private" && (isExplicitlyUnclothed || (!isOutfitUnset && (curAllure === "revealing" || (curAllure === "bold" && (f.taboo.inhibition >= 50 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high")))));
 
     const moodParts = [`Mood: ${f.mood.primary}`];
     if (f.mood.stress >= 48) moodParts.push("stressed");
@@ -194,7 +203,7 @@
     }
     // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
     const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 ||
-      (outer.length === 0 && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
+      (isExplicitlyUnclothed && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
       ((f.taboo.innerConflict >= 32 || f.taboo.guilt >= 28) && (f.intimacy.arousal >= 20 || f.intimacy.desire >= 25));
 
     if (clothRel && (state.clothing.wardrobe.length > 0 || state.clothing.styleProfile)) {
@@ -292,7 +301,9 @@
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
-    const nowOutfitBrief = outer.length ? outer.slice(0, 6).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const nowOutfitBrief = outer.length
+      ? outer.slice(0, 6).join(", ")
+      : (isOutfitUnset ? (useGerman ? "Outfit laut Chat" : "outfit per chat") : (useGerman ? "unbekleidet" : "unclothed"));
     const closingLine = useGerman
       ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish

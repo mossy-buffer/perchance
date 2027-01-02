@@ -122,6 +122,11 @@
       const ctxStart = Math.max(0, msgs.length - newMsgs.length - 2);
       const ctxMsgs = msgs.slice(ctxStart, msgs.length - newMsgs.length);
 
+      const clothScanText = `${ctxMsgs.map((m) => m.content || "").join(" ")} ${newMsgs.map((m) => m.content || "").join(" ")}`;
+      const needsClothCtx = !state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i)) ||
+        (state.fast.session?.type === "showcase" || state.fast.session?.type === "outing") ||
+        /\b(outfit|outfits|clothes|clothing|wardrobe|closet|dress(?:ing|ed)?|undress|strip|naked|nude|bikini|swimsuit|swimwear|lingerie|underwear|bra|thong|pool|beach|swim(?:ming)?|shower(?:ing)?|shop(?:ping)?|try\s+on|change\s+(?:clothes|outfit|into)|put\s+on|take\s+off|wear(?:ing)?|pyjamas?|pajamas?|hoodie|shirt|jeans|skirt|shorts|kleidung|klamotten|kleiderschrank|garderobe|anziehen|umziehen|ausziehen|badeanzug|badesachen|schwimmen|duschen|shoppen|anprobieren|unterwäsche|dessous|schlafanzug|nackt|pulli|hose|kleid|rock)\b/i.test(clothScanText);
+
       const ctx = {
         time: formatTime(state.world.time),
         places: state.world.places,
@@ -129,8 +134,10 @@
         privacy: state.world.privacy,
         outfit: state.clothing.outfit.name,
         worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name),
-        wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
-        underwear: state.clothing.underwearSets.map((x) => x.name),
+        ...(needsClothCtx ? {
+          wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
+          underwear: state.clothing.underwearSets.map((x) => x.name)
+        } : {}),
         npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location})`),
         hasSeenUser: !!state.profile.intimacy.hasSeenUser,
         goal: state.fast.agenda.currentGoal,
@@ -144,6 +151,8 @@
       const prompt = `Output ONLY valid minified SPARSE JSON: INCLUDE ONLY keys that actually changed in [NEW]. OMIT every unchanged, empty, or "none" field! (If only time passed, output {"timeAdvanceMins":2}.)
 RULES:
 - tone: pick the single best emotional shade of ${chName} in [NEW]. Use "neutral"/"warm"/"relaxed"/"playful" for normal polite getting-to-know-you chat; use "guarded"/"awkward"/"hesitant"/"conflicted" ONLY for real discomfort, friction, or boundary tension.
+- trustEvent: OMIT for normal polite chat or banter! Set "slight_gain" ONLY for meaningful vulnerability, real help, or kept promises; "big_gain" only for major emotional turning points.
+- memoryCandidate: include a short self-contained sentence whenever a meaningful new personal detail, preference, room detail, promise, or shared milestone happens in [NEW].
 - hesitation: OMIT for normal politeness or personal space with strangers; set "mild"|"strong"|"pulled_back" ONLY if ${chName} actively pauses, doubts, or steps back from a flirtatious, physical, or emotionally charged advance.
 - intimacyLevel: omit for normal banter, awkwardness, or scolding; set "subtle"|"teasing"|"physical"|"intense" ONLY for genuine, willing flirtation or intimacy.
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
@@ -175,6 +184,15 @@ Allowed keys (omit unchanged!):
         await sleep(220);
         const retry = await generateJson(`Your previous output was invalid JSON. Output ONLY a single valid minified JSON object with only changed keys.\n${prompt}`, true);
         facts = retry.data;
+      }
+      if (!facts && needsClothCtx) {
+        RUNTIME.busyText = "Retrying clothing check…";
+        render(false);
+        const miniCloth = await generateJson(`Output ONLY minified JSON for clothing changes of ${chName} in [NEW]. Omit unchanged keys.\nCurrent outfit: ${state.clothing.outfit.name} | worn: ${JSON.stringify(ctx.worn)}\n[NEW]\n${newMsgs.map(fmt).join("\n\n")}\nKeys: {"outfitName":"","undress":"outer|underwear|all","removeItems":[],"clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}]}`, true);
+        if (miniCloth.data && typeof miniCloth.data === "object") {
+          facts = miniCloth.data;
+          addEvent(state, "Analyzer used clothing-only fallback after invalid main JSON.", "low");
+        }
       }
       if (!facts) { showToast("Analyzer JSON invalid after retry — skipped safely.", "error"); return; }
       if (getLatestMsgSig() !== latestSig) {

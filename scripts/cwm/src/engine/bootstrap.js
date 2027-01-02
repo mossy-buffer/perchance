@@ -218,6 +218,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that in initial "physicalAttraction" (20-45) and slight "shyness", while keeping romantic "attraction" (5-15) and "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
+Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends).
 Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
@@ -259,19 +260,37 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
           state.fast.mood.primary = "";
           state.fast.mood.primary = derivePrimaryMood(state);
         }
-        if (isObj(p.outfit) && p.outfit.name) {
-          const nm = String(p.outfit.name).trim().slice(0, 70);
-          const cat = String(p.outfit.cat || p.outfit.intendedFor || "Everyday").slice(0, 40);
+        const applyOpeningOutfit = (o) => {
+          if (!isObj(o) || !o.name) return 0;
+          const nm = String(o.name).trim().slice(0, 70);
+          const cat = String(o.cat || o.intendedFor || "Everyday").slice(0, 40);
           const ctx = getStyleContext(state);
           const keptUw = state.clothing.items.filter(isUnderwearItem);
-          const parsed = (Array.isArray(p.outfit.items) ? p.outfit.items : []).slice(0, 8).map((i) => normalizeGeneratedItem(i, ctx, "outer")).filter(Boolean);
-          const allure = normalizeAllure(p.outfit.allure) || inferOutfitAllure({ name: nm, intendedFor: cat }, parsed);
+          const parsed = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map((i) => normalizeGeneratedItem(i, ctx, "outer")).filter(Boolean);
+          if (!parsed.length) return 0;
+          const allure = normalizeAllure(o.allure) || inferOutfitAllure({ name: nm, intendedFor: cat }, parsed);
           state.clothing.outfit.name = nm;
           state.clothing.outfit.intendedFor = cat;
           state.clothing.outfit.allure = allure;
           state.clothing.items = [...parsed, ...keptUw];
-          if (parsed.length && !state.clothing.wardrobe.some((w) => w.name.toLowerCase() === nm.toLowerCase())) {
+          if (!state.clothing.wardrobe.some((w) => w.name.toLowerCase() === nm.toLowerCase())) {
             state.clothing.wardrobe.push({ id: uid("wd"), name: nm, intendedFor: cat, allure, intent: "", items: deepClone(parsed) });
+          }
+          return parsed.length;
+        };
+        let outerCount = applyOpeningOutfit(p.outfit);
+        if (!outerCount && !state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i))) {
+          RUNTIME.busyText = "Step 2/5: Extracting opening outfit…";
+          render(true);
+          const { data: miniOutfit } = await generateJson(`Output ONLY valid minified JSON. Extract ONLY the outer outfit ${getCharName()} is wearing in the opening scene below.
+For every item fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
+Opening: ${initMsgText || "(none)"}
+Description: ${roleText.slice(0, 600)}
+JSON: {"name":"Outfit Name","cat":"Everyday|Lounge|Active|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length","mat":"fabric/fit"}]}`, true);
+          outerCount = applyOpeningOutfit(miniOutfit?.outfit || miniOutfit);
+          if (!outerCount) {
+            RUNTIME.lastBootstrapError = "Opening outfit missing after micro-fallback (left unset).";
+            addEvent(state, RUNTIME.lastBootstrapError, "low");
           }
         }
         if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); state.meta.threadsTurn = Number(state.meta.turnCounter) || 0; }
@@ -280,10 +299,15 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
         }
         if (Array.isArray(p.npcs) && p.npcs.length) state.world.npcs = p.npcs.filter((n) => n?.name).slice(0, 6).map((n) => ({ id: uid("npc"), name: String(n.name).slice(0, 50), relation: String(n.relation || "").slice(0, 40), location: String(n.location || "Off-screen").slice(0, 50), status: String(n.status || "").slice(0, 60) }));
         if (p.sceneFocus) { state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160); state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0; }
-        state.meta.openingSynced = true;
+        state.meta.openingSynced = outerCount > 0 || state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i));
         pushSnapshot(state, getLatestMsgSig(), getNonSystemMessages().length);
         saveState(state, false);
-        if (showToastMsg) showToast(`Opening synced (${formatTime(state.world.time)}).`, "success");
+        if (showToastMsg) {
+          showToast(
+            state.meta.openingSynced ? `Opening synced (${formatTime(state.world.time)}).` : `Opening synced — outfit still unset.`,
+            state.meta.openingSynced ? "success" : "info"
+          );
+        }
         return true;
       }
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }

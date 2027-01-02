@@ -83,6 +83,8 @@
 
     const prevULoc = w.locations.user.location;
     const prevCLoc = w.locations.character.location;
+    const prevUPos = w.locations.user.position;
+    const prevCPos = w.locations.character.position;
     if (isObj(facts.locationChange)) {
       if (facts.locationChange.user) w.locations.user.location = String(facts.locationChange.user).trim().slice(0, 60);
       if (typeof facts.locationChange.userPos === "string" && facts.locationChange.userPos.trim()) w.locations.user.position = facts.locationChange.userPos.trim().slice(0, 60);
@@ -92,6 +94,7 @@
     }
 
     const locChanged = prevULoc !== w.locations.user.location || prevCLoc !== w.locations.character.location;
+    const posChanged = prevUPos !== w.locations.user.position || prevCPos !== w.locations.character.position;
     if (prevCLoc !== w.locations.character.location && !facts.sceneFocus && state.meta) {
       state.meta.sceneFocusTurn = -99;
     }
@@ -100,7 +103,7 @@
       for (const k of ["canSee", "canHear", "canTouch"]) {
         if ([true, false, null].includes(facts.proximity[k])) w.proximity[k] = facts.proximity[k];
       }
-    } else if (locChanged) {
+    } else if (locChanged || posChanged) {
       const uL = String(w.locations.user.location || "").toLowerCase().trim();
       const cL = String(w.locations.character.location || "").toLowerCase().trim();
       if (uL && cL && uL !== "unknown" && cL !== "unknown") {
@@ -111,8 +114,10 @@
         } else {
           w.proximity.canSee = true;
           w.proximity.canHear = true;
-          if (w.proximity.description === "Different rooms") w.proximity.description = "Same room";
+          if (w.proximity.description === "Different rooms" || posChanged) w.proximity.description = "Same room";
         }
+      } else if (posChanged) {
+        w.proximity.description = "";
       }
     }
 

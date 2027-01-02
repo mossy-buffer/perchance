@@ -1,14 +1,16 @@
 /**
- * Perchance Character & World Manager 7.16.2 (Single-Outfit Generator Placement & UX)
- * - Moved custom single-outfit description generator directly to top of Outfits section
- * - Preserved existing reaction/reactionNote on custom outfit name overwrite; German toasts
- * - Keeps all v7.16.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.17.0 (P0/P1 Live-JSON Drift Fixes)
+ * - Outfit micro-postprocess fallback in runBootstrapOpening() when outer items are missing
+ * - Never-assume-naked guard in buildReminder() for unset Default Outfit (0 outer items)
+ * - Reset stale proximity.description on position change inside same room (fact-engine.js)
+ * - Analyzer trustEvent brake, memoryCandidate rule, conditional ctx.wardrobe, clothing fallback
+ * - Keeps all v7.16.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.16.2";
+  const VERSION = "7.17.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1917,15 +1919,24 @@
     blocks.push({ p: 1, t: `Loc: ${uName} (${uLoc}) | ${chName} (${cLoc})${proxStr}` });
 
     const wornOuterItems = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
+    const hasRemovedOuter = state.clothing.items.some((i) => i.status === "removed" && !isUnderwearItem(i));
     const outer = wornOuterItems.map((i) => i.condition !== "Normal" ? `${i.name} [${i.condition}]` : i.name);
     const uw = state.clothing.items.filter((i) => i.status === "worn" && isUnderwearItem(i)).map((i) => i.name);
-    const curAllure = outer.length ? inferOutfitAllure(state.clothing.outfit, wornOuterItems) : "revealing";
+    const isExplicitlyUnclothed = outer.length === 0 && (
+      /^unclothed$/i.test(String(state.clothing.outfit.name || "").trim()) ||
+      hasRemovedOuter
+    );
+    const isOutfitUnset = outer.length === 0 && !isExplicitlyUnclothed;
+    const curAllure = outer.length ? inferOutfitAllure(state.clothing.outfit, wornOuterItems) : (isExplicitlyUnclothed ? "revealing" : "casual");
     const curOutfitTag = outer.length
       ? formatOutfitTag({ ...state.clothing.outfit, allure: curAllure }, wornOuterItems)
-      : "[Unclothed, revealing]";
-    blocks.push({ p: 1, t: `Outfit (current truth): ${state.clothing.outfit.name} ${curOutfitTag} — ${outer.length ? outer.join(", ") : "no outer clothes"} | under: ${uw.length ? uw.join(", ") : (state.clothing.activeUnderwearName || "none")}.` });
+      : (isExplicitlyUnclothed ? "[Unclothed, revealing]" : "[not set]");
+    const outerDesc = outer.length
+      ? outer.join(", ")
+      : (isExplicitlyUnclothed ? "no outer clothes" : "not set — follow chat context");
+    blocks.push({ p: 1, t: `Outfit (current truth): ${state.clothing.outfit.name} ${curOutfitTag} — ${outerDesc} | under: ${uw.length ? uw.join(", ") : (state.clothing.activeUnderwearName || "none")}.` });
 
-    const exposedInShared = w.privacy !== "private" && (outer.length === 0 || curAllure === "revealing" || (curAllure === "bold" && (f.taboo.inhibition >= 50 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high")));
+    const exposedInShared = w.privacy !== "private" && (isExplicitlyUnclothed || (!isOutfitUnset && (curAllure === "revealing" || (curAllure === "bold" && (f.taboo.inhibition >= 50 || pi.tabooLevel === "moderate" || pi.tabooLevel === "high")))));
 
     const moodParts = [`Mood: ${f.mood.primary}`];
     if (f.mood.stress >= 48) moodParts.push("stressed");
@@ -1976,7 +1987,7 @@
     }
     // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
     const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 ||
-      (outer.length === 0 && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
+      (isExplicitlyUnclothed && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
       ((f.taboo.innerConflict >= 32 || f.taboo.guilt >= 28) && (f.intimacy.arousal >= 20 || f.intimacy.desire >= 25));
 
     if (clothRel && (state.clothing.wardrobe.length > 0 || state.clothing.styleProfile)) {
@@ -2074,7 +2085,9 @@
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
-    const nowOutfitBrief = outer.length ? outer.slice(0, 6).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const nowOutfitBrief = outer.length
+      ? outer.slice(0, 6).join(", ")
+      : (isOutfitUnset ? (useGerman ? "Outfit laut Chat" : "outfit per chat") : (useGerman ? "unbekleidet" : "unclothed"));
     const closingLine = useGerman
       ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish
@@ -2199,6 +2212,8 @@
 
     const prevULoc = w.locations.user.location;
     const prevCLoc = w.locations.character.location;
+    const prevUPos = w.locations.user.position;
+    const prevCPos = w.locations.character.position;
     if (isObj(facts.locationChange)) {
       if (facts.locationChange.user) w.locations.user.location = String(facts.locationChange.user).trim().slice(0, 60);
       if (typeof facts.locationChange.userPos === "string" && facts.locationChange.userPos.trim()) w.locations.user.position = facts.locationChange.userPos.trim().slice(0, 60);
@@ -2208,6 +2223,7 @@
     }
 
     const locChanged = prevULoc !== w.locations.user.location || prevCLoc !== w.locations.character.location;
+    const posChanged = prevUPos !== w.locations.user.position || prevCPos !== w.locations.character.position;
     if (prevCLoc !== w.locations.character.location && !facts.sceneFocus && state.meta) {
       state.meta.sceneFocusTurn = -99;
     }
@@ -2216,7 +2232,7 @@
       for (const k of ["canSee", "canHear", "canTouch"]) {
         if ([true, false, null].includes(facts.proximity[k])) w.proximity[k] = facts.proximity[k];
       }
-    } else if (locChanged) {
+    } else if (locChanged || posChanged) {
       const uL = String(w.locations.user.location || "").toLowerCase().trim();
       const cL = String(w.locations.character.location || "").toLowerCase().trim();
       if (uL && cL && uL !== "unknown" && cL !== "unknown") {
@@ -2227,8 +2243,10 @@
         } else {
           w.proximity.canSee = true;
           w.proximity.canHear = true;
-          if (w.proximity.description === "Different rooms") w.proximity.description = "Same room";
+          if (w.proximity.description === "Different rooms" || posChanged) w.proximity.description = "Same room";
         }
+      } else if (posChanged) {
+        w.proximity.description = "";
       }
     }
 
@@ -2798,6 +2816,11 @@
       const ctxStart = Math.max(0, msgs.length - newMsgs.length - 2);
       const ctxMsgs = msgs.slice(ctxStart, msgs.length - newMsgs.length);
 
+      const clothScanText = `${ctxMsgs.map((m) => m.content || "").join(" ")} ${newMsgs.map((m) => m.content || "").join(" ")}`;
+      const needsClothCtx = !state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i)) ||
+        (state.fast.session?.type === "showcase" || state.fast.session?.type === "outing") ||
+        /\b(outfit|outfits|clothes|clothing|wardrobe|closet|dress(?:ing|ed)?|undress|strip|naked|nude|bikini|swimsuit|swimwear|lingerie|underwear|bra|thong|pool|beach|swim(?:ming)?|shower(?:ing)?|shop(?:ping)?|try\s+on|change\s+(?:clothes|outfit|into)|put\s+on|take\s+off|wear(?:ing)?|pyjamas?|pajamas?|hoodie|shirt|jeans|skirt|shorts|kleidung|klamotten|kleiderschrank|garderobe|anziehen|umziehen|ausziehen|badeanzug|badesachen|schwimmen|duschen|shoppen|anprobieren|unterwäsche|dessous|schlafanzug|nackt|pulli|hose|kleid|rock)\b/i.test(clothScanText);
+
       const ctx = {
         time: formatTime(state.world.time),
         places: state.world.places,
@@ -2805,8 +2828,10 @@
         privacy: state.world.privacy,
         outfit: state.clothing.outfit.name,
         worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name),
-        wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
-        underwear: state.clothing.underwearSets.map((x) => x.name),
+        ...(needsClothCtx ? {
+          wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
+          underwear: state.clothing.underwearSets.map((x) => x.name)
+        } : {}),
         npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location})`),
         hasSeenUser: !!state.profile.intimacy.hasSeenUser,
         goal: state.fast.agenda.currentGoal,
@@ -2820,6 +2845,8 @@
       const prompt = `Output ONLY valid minified SPARSE JSON: INCLUDE ONLY keys that actually changed in [NEW]. OMIT every unchanged, empty, or "none" field! (If only time passed, output {"timeAdvanceMins":2}.)
 RULES:
 - tone: pick the single best emotional shade of ${chName} in [NEW]. Use "neutral"/"warm"/"relaxed"/"playful" for normal polite getting-to-know-you chat; use "guarded"/"awkward"/"hesitant"/"conflicted" ONLY for real discomfort, friction, or boundary tension.
+- trustEvent: OMIT for normal polite chat or banter! Set "slight_gain" ONLY for meaningful vulnerability, real help, or kept promises; "big_gain" only for major emotional turning points.
+- memoryCandidate: include a short self-contained sentence whenever a meaningful new personal detail, preference, room detail, promise, or shared milestone happens in [NEW].
 - hesitation: OMIT for normal politeness or personal space with strangers; set "mild"|"strong"|"pulled_back" ONLY if ${chName} actively pauses, doubts, or steps back from a flirtatious, physical, or emotionally charged advance.
 - intimacyLevel: omit for normal banter, awkwardness, or scolding; set "subtle"|"teasing"|"physical"|"intense" ONLY for genuine, willing flirtation or intimacy.
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
@@ -2851,6 +2878,15 @@ Allowed keys (omit unchanged!):
         await sleep(220);
         const retry = await generateJson(`Your previous output was invalid JSON. Output ONLY a single valid minified JSON object with only changed keys.\n${prompt}`, true);
         facts = retry.data;
+      }
+      if (!facts && needsClothCtx) {
+        RUNTIME.busyText = "Retrying clothing check…";
+        render(false);
+        const miniCloth = await generateJson(`Output ONLY minified JSON for clothing changes of ${chName} in [NEW]. Omit unchanged keys.\nCurrent outfit: ${state.clothing.outfit.name} | worn: ${JSON.stringify(ctx.worn)}\n[NEW]\n${newMsgs.map(fmt).join("\n\n")}\nKeys: {"outfitName":"","undress":"outer|underwear|all","removeItems":[],"clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}]}`, true);
+        if (miniCloth.data && typeof miniCloth.data === "object") {
+          facts = miniCloth.data;
+          addEvent(state, "Analyzer used clothing-only fallback after invalid main JSON.", "low");
+        }
       }
       if (!facts) { showToast("Analyzer JSON invalid after retry — skipped safely.", "error"); return; }
       if (getLatestMsgSig() !== latestSig) {
@@ -3211,6 +3247,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that in initial "physicalAttraction" (20-45) and slight "shyness", while keeping romantic "attraction" (5-15) and "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
+Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends).
 Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}
@@ -3252,19 +3289,37 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
           state.fast.mood.primary = "";
           state.fast.mood.primary = derivePrimaryMood(state);
         }
-        if (isObj(p.outfit) && p.outfit.name) {
-          const nm = String(p.outfit.name).trim().slice(0, 70);
-          const cat = String(p.outfit.cat || p.outfit.intendedFor || "Everyday").slice(0, 40);
+        const applyOpeningOutfit = (o) => {
+          if (!isObj(o) || !o.name) return 0;
+          const nm = String(o.name).trim().slice(0, 70);
+          const cat = String(o.cat || o.intendedFor || "Everyday").slice(0, 40);
           const ctx = getStyleContext(state);
           const keptUw = state.clothing.items.filter(isUnderwearItem);
-          const parsed = (Array.isArray(p.outfit.items) ? p.outfit.items : []).slice(0, 8).map((i) => normalizeGeneratedItem(i, ctx, "outer")).filter(Boolean);
-          const allure = normalizeAllure(p.outfit.allure) || inferOutfitAllure({ name: nm, intendedFor: cat }, parsed);
+          const parsed = (Array.isArray(o.items) ? o.items : []).slice(0, 8).map((i) => normalizeGeneratedItem(i, ctx, "outer")).filter(Boolean);
+          if (!parsed.length) return 0;
+          const allure = normalizeAllure(o.allure) || inferOutfitAllure({ name: nm, intendedFor: cat }, parsed);
           state.clothing.outfit.name = nm;
           state.clothing.outfit.intendedFor = cat;
           state.clothing.outfit.allure = allure;
           state.clothing.items = [...parsed, ...keptUw];
-          if (parsed.length && !state.clothing.wardrobe.some((w) => w.name.toLowerCase() === nm.toLowerCase())) {
+          if (!state.clothing.wardrobe.some((w) => w.name.toLowerCase() === nm.toLowerCase())) {
             state.clothing.wardrobe.push({ id: uid("wd"), name: nm, intendedFor: cat, allure, intent: "", items: deepClone(parsed) });
+          }
+          return parsed.length;
+        };
+        let outerCount = applyOpeningOutfit(p.outfit);
+        if (!outerCount && !state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i))) {
+          RUNTIME.busyText = "Step 2/5: Extracting opening outfit…";
+          render(true);
+          const { data: miniOutfit } = await generateJson(`Output ONLY valid minified JSON. Extract ONLY the outer outfit ${getCharName()} is wearing in the opening scene below.
+For every item fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
+Opening: ${initMsgText || "(none)"}
+Description: ${roleText.slice(0, 600)}
+JSON: {"name":"Outfit Name","cat":"Everyday|Lounge|Active|Going Out|Pool|Night","allure":"modest|casual|fitted|bold|revealing","items":[{"n":"garment noun","c":"exact color","cut":"sleeve/strap + neckline + length","mat":"fabric/fit"}]}`, true);
+          outerCount = applyOpeningOutfit(miniOutfit?.outfit || miniOutfit);
+          if (!outerCount) {
+            RUNTIME.lastBootstrapError = "Opening outfit missing after micro-fallback (left unset).";
+            addEvent(state, RUNTIME.lastBootstrapError, "low");
           }
         }
         if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); state.meta.threadsTurn = Number(state.meta.turnCounter) || 0; }
@@ -3273,10 +3328,15 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
         }
         if (Array.isArray(p.npcs) && p.npcs.length) state.world.npcs = p.npcs.filter((n) => n?.name).slice(0, 6).map((n) => ({ id: uid("npc"), name: String(n.name).slice(0, 50), relation: String(n.relation || "").slice(0, 40), location: String(n.location || "Off-screen").slice(0, 50), status: String(n.status || "").slice(0, 60) }));
         if (p.sceneFocus) { state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160); state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0; }
-        state.meta.openingSynced = true;
+        state.meta.openingSynced = outerCount > 0 || state.clothing.items.some((i) => i.status === "worn" && !isUnderwearItem(i));
         pushSnapshot(state, getLatestMsgSig(), getNonSystemMessages().length);
         saveState(state, false);
-        if (showToastMsg) showToast(`Opening synced (${formatTime(state.world.time)}).`, "success");
+        if (showToastMsg) {
+          showToast(
+            state.meta.openingSynced ? `Opening synced (${formatTime(state.world.time)}).` : `Opening synced — outfit still unset.`,
+            state.meta.openingSynced ? "success" : "info"
+          );
+        }
         return true;
       }
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }
