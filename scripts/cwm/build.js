@@ -38,12 +38,10 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.9.1 (Translation, Onboarding Prefs & Tension Balance)
- * - Opening translation now handles embedded <details> prefixes, translates all paragraphs, and retries if truncated
- * - Entering a kinkPrompt in Setup auto-triggers preference generation even if prefMode stayed on "empty"
- * - Rebalanced early toneMap, hesitation double-stacking, and innerConflict coupling so normal small talk stays calm
- * - Diffs oc.thread.shortcutButtons before assigning to avoid redundant parent UI updates
- * - Keeps all v7.9.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.9.2 (User Appearance & First-Impression Attraction)
+ * - Passes user description into runBootstrapOpening so initial attraction/shyness reflect first impressions
+ * - Adds compact user looks cue in buildReminder during early turns or active attraction (>=25)
+ * - Keeps all v7.9.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

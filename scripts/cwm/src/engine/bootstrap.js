@@ -213,7 +213,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
     try {
       const u = getUserName(state);
       const uDesc = getUserDescText();
-      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}` : "";
+      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that subtly in initial "attraction" (15-35) and "shyness" while keeping "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
 Name: ${getCharName()} (User: ${u})${uDescPart}

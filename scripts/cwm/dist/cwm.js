@@ -1,16 +1,14 @@
 /**
- * Perchance Character & World Manager 7.9.1 (Translation, Onboarding Prefs & Tension Balance)
- * - Opening translation now handles embedded <details> prefixes, translates all paragraphs, and retries if truncated
- * - Entering a kinkPrompt in Setup auto-triggers preference generation even if prefMode stayed on "empty"
- * - Rebalanced early toneMap, hesitation double-stacking, and innerConflict coupling so normal small talk stays calm
- * - Diffs oc.thread.shortcutButtons before assigning to avoid redundant parent UI updates
- * - Keeps all v7.9.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.9.2 (User Appearance & First-Impression Attraction)
+ * - Passes user description into runBootstrapOpening so initial attraction/shyness reflect first impressions
+ * - Adds compact user looks cue in buildReminder during early turns or active attraction (>=25)
+ * - Keeps all v7.9.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.9.1";
+  const VERSION = "7.9.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1744,6 +1742,12 @@
       : (STAGE_GUIDES[r.stage] || STAGE_GUIDES["casual-banter"]);
     blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide} (${state.profile.relationshipBaseline})` });
 
+    const uLook = String(state.profile.userVisualAppearance || "").replace(/\s+/g, " ").trim();
+    if (uLook && (r.attraction >= 25 || state.meta.turnCounter <= 5)) {
+      const uLookTrim = uLook.length > 90 ? uLook.slice(0, 90).replace(/\s+\S*$/, "") : uLook;
+      blocks.push({ p: 2, t: `${uName} looks: ${uLookTrim}. (Notice naturally; affects first impression & attraction.)` });
+    }
+
     const uLoc = [w.locations.user.location, w.locations.user.position].filter(Boolean).join(" — ") || "Unknown";
     const cLoc = [w.locations.character.location, w.locations.character.position].filter(Boolean).join(" — ") || "Unknown";
     const proxFlags = [];
@@ -2879,7 +2883,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
     try {
       const u = getUserName(state);
       const uDesc = getUserDescText();
-      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}` : "";
+      const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that subtly in initial "attraction" (15-35) and "shyness" while keeping "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
 Name: ${getCharName()} (User: ${u})${uDescPart}

@@ -119,6 +119,12 @@
       : (STAGE_GUIDES[r.stage] || STAGE_GUIDES["casual-banter"]);
     blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide} (${state.profile.relationshipBaseline})` });
 
+    const uLook = String(state.profile.userVisualAppearance || "").replace(/\s+/g, " ").trim();
+    if (uLook && (r.attraction >= 25 || state.meta.turnCounter <= 5)) {
+      const uLookTrim = uLook.length > 90 ? uLook.slice(0, 90).replace(/\s+\S*$/, "") : uLook;
+      blocks.push({ p: 2, t: `${uName} looks: ${uLookTrim}. (Notice naturally; affects first impression & attraction.)` });
+    }
+
     const uLoc = [w.locations.user.location, w.locations.user.position].filter(Boolean).join(" — ") || "Unknown";
     const cLoc = [w.locations.character.location, w.locations.character.position].filter(Boolean).join(" — ") || "Unknown";
     const proxFlags = [];
