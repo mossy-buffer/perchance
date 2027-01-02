@@ -310,5 +310,8 @@
     const s = cur.indexOf(MARKER_START), e = cur.indexOf(MARKER_END);
     const base = (s !== -1 && e > s) ? (cur.slice(0, s) + cur.slice(e + MARKER_END.length)).trim() : cur.trim();
     if (!state.meta.originalReminder && base) state.meta.originalReminder = base;
-    target.reminderMessage = base ? `${base}\n\n${remBlock}` : remBlock;
+    const nextRem = base ? `${base}\n\n${remBlock}` : remBlock;
+    if (String(target.reminderMessage || "") !== nextRem) {
+      target.reminderMessage = nextRem;
+    }
   }

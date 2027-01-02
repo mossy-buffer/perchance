@@ -237,8 +237,8 @@
         window.__CWM_V7_WATCH__ = setInterval(() => {
           try {
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
-            const st = getState();
-            if (!st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
+            const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
+            if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
             const msgs = getNonSystemMessages();
             if (!msgs.length) return;
             const latest = msgs[msgs.length - 1];

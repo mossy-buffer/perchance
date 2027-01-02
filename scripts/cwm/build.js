@@ -38,9 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.10.1 (kinkPrompt Length & Textarea Fix)
- * - Raised onboarding kinkPrompt limit from 200 to 2000 chars and switched to textarea in Setup & Stats
- * - Keeps all v7.10.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.2 (Fix 2.5s Chat Auto-Scroll Jump)
+ * - Made getState() read-only when already initialized (stopped rewriting oc.thread.customData.cwm7 every read)
+ * - Made 2.5s watchdog read oc.thread.customData.cwm7 directly without allocating/mutating reactive proxy
+ * - Diffs target.reminderMessage before assigning to avoid redundant proxy writes
+ * - Keeps all v7.10.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

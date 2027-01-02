@@ -1,13 +1,15 @@
 /**
- * Perchance Character & World Manager 7.10.1 (kinkPrompt Length & Textarea Fix)
- * - Raised onboarding kinkPrompt limit from 200 to 2000 chars and switched to textarea in Setup & Stats
- * - Keeps all v7.10.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.10.2 (Fix 2.5s Chat Auto-Scroll Jump)
+ * - Made getState() read-only when already initialized (stopped rewriting oc.thread.customData.cwm7 every read)
+ * - Made 2.5s watchdog read oc.thread.customData.cwm7 directly without allocating/mutating reactive proxy
+ * - Diffs target.reminderMessage before assigning to avoid redundant proxy writes
+ * - Keeps all v7.10.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.10.1";
+  const VERSION = "7.10.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -477,7 +479,18 @@
   function getState() {
     if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
     if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
-    const m = deepMerge(oc.thread.customData.cwm7 || {}, SCHEMA_DEFAULTS);
+    const existing = oc.thread.customData.cwm7;
+    if (
+      existing && typeof existing === "object" &&
+      existing.version === VERSION &&
+      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
+      existing.clothing && existing.world && existing.profile?.intimacy &&
+      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
+      LANGUAGES.includes(existing.meta.language)
+    ) {
+      return existing;
+    }
+    const m = deepMerge(existing || {}, SCHEMA_DEFAULTS);
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
@@ -511,7 +524,7 @@
     if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
       m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
     }
-    const rawMeta = oc.thread.customData.cwm7?.meta;
+    const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
     oc.thread.customData.cwm7 = m;
@@ -1937,7 +1950,10 @@
     const s = cur.indexOf(MARKER_START), e = cur.indexOf(MARKER_END);
     const base = (s !== -1 && e > s) ? (cur.slice(0, s) + cur.slice(e + MARKER_END.length)).trim() : cur.trim();
     if (!state.meta.originalReminder && base) state.meta.originalReminder = base;
-    target.reminderMessage = base ? `${base}\n\n${remBlock}` : remBlock;
+    const nextRem = base ? `${base}\n\n${remBlock}` : remBlock;
+    if (String(target.reminderMessage || "") !== nextRem) {
+      target.reminderMessage = nextRem;
+    }
   }
 
   // === engine/fact-engine.js ===
@@ -4812,8 +4828,8 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         window.__CWM_V7_WATCH__ = setInterval(() => {
           try {
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
-            const st = getState();
-            if (!st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
+            const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
+            if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
             const msgs = getNonSystemMessages();
             if (!msgs.length) return;
             const latest = msgs[msgs.length - 1];

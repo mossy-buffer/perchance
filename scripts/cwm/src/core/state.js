@@ -1,7 +1,18 @@
   function getState() {
     if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
     if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
-    const m = deepMerge(oc.thread.customData.cwm7 || {}, SCHEMA_DEFAULTS);
+    const existing = oc.thread.customData.cwm7;
+    if (
+      existing && typeof existing === "object" &&
+      existing.version === VERSION &&
+      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
+      existing.clothing && existing.world && existing.profile?.intimacy &&
+      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
+      LANGUAGES.includes(existing.meta.language)
+    ) {
+      return existing;
+    }
+    const m = deepMerge(existing || {}, SCHEMA_DEFAULTS);
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
@@ -35,7 +46,7 @@
     if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
       m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
     }
-    const rawMeta = oc.thread.customData.cwm7?.meta;
+    const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
     oc.thread.customData.cwm7 = m;
