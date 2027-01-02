@@ -106,6 +106,11 @@
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
+    if (state.meta?.language === "de") {
+      blocks.push({ p: 1, t: `Language: Respond strictly in natural German (prose, dialogue, thoughts).` });
+    } else if (state.meta?.language === "en") {
+      blocks.push({ p: 1, t: `Language: Respond strictly in natural English (prose, dialogue, thoughts).` });
+    }
 
     // Only soften casual-banter when arousal is genuinely high AND inhibition is already low
     const highActiveTension = f.intimacy.arousal >= 55 && f.taboo.inhibition < 45;

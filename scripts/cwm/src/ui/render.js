@@ -108,7 +108,7 @@
             <strong style="font-size:13.5px;">Spielstart-Setup</strong>
             <span class="cwm-chip cwm-chip-stage">Optional</span>
           </div>
-          <div class="cwm-muted">Wähle bewusst Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
+          <div class="cwm-muted">Wähle bewusst Sprache, Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="onboarding">Setup starten</button>
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="skipOnboard">Überspringen</button>
@@ -528,6 +528,14 @@
         const diagRoleLen = getCharField("roleInstruction").length;
         const diagInitLen = getCharField("initialMessages").length;
         pane = `<div class="cwm-card">
+          <div>
+            <div class="cwm-lbl">Chat-Sprache</div>
+            <select class="cwm-sel" data-set="meta.language">
+              <option value="auto" ${s.meta.language === "auto" ? "selected" : ""}>Automatisch</option>
+              <option value="de" ${s.meta.language === "de" ? "selected" : ""}>Deutsch</option>
+              <option value="en" ${s.meta.language === "en" ? "selected" : ""}>Englisch</option>
+            </select>
+          </div>
           <div class="cwm-grid c3">
             <button type="button" class="cwm-btn cwm-btn-sm ${o.postChatDeltas ? "cwm-btn-on" : ""}" data-act="tog" data-k="postChatDeltas">Deltas: ${o.postChatDeltas ? "AN" : "AUS"}</button>
             <button type="button" class="cwm-btn cwm-btn-sm ${o.autoNpcEvents ? "cwm-btn-on" : ""}" data-act="tog" data-k="autoNpcEvents">NPCs: ${o.autoNpcEvents ? "AN" : "AUS"}</button>

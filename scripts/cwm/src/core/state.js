@@ -31,6 +31,7 @@
     if (!isObj(m.meta.decayCarry)) m.meta.decayCarry = {};
     if (!isObj(m.meta.stagePending)) m.meta.stagePending = { target: "", streak: 0 };
     if (!Array.isArray(m.memory.archive)) m.memory.archive = [];
+    if (!LANGUAGES.includes(m.meta.language)) m.meta.language = "auto";
     const rawMeta = oc.thread.customData.cwm7?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;

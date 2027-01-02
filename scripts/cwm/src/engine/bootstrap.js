@@ -323,14 +323,73 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }
   }
 
+  function canTranslateOpening() {
+    if (typeof oc === "undefined" || !Array.isArray(oc.thread?.messages)) return false;
+    return !oc.thread.messages.some((m) => m?.author === "user" && String(m.content || "").trim());
+  }
+
+  async function runTranslateOpeningMessages(targetLang) {
+    if (RUNTIME.isBootstrapping) return false;
+    if (targetLang !== "de" && targetLang !== "en") return false;
+    if (typeof oc?.generateText !== "function" || !canTranslateOpening()) return false;
+    const targets = oc.thread.messages.filter((m) => {
+      if (!m || (m.author !== "system" && m.author !== "ai")) return false;
+      const hf = Array.isArray(m.hiddenFrom) ? m.hiddenFrom : [];
+      if (hf.includes("ai") || hf.includes("user")) return false;
+      const txt = String(m.content || "").trim();
+      return txt.length >= 12 && !txt.startsWith("<details");
+    });
+    if (!targets.length) return false;
+
+    const langName = targetLang === "de" ? "natural, idiomatic German" : "natural, idiomatic English";
+    const state = getState();
+    let changed = 0;
+    RUNTIME.isBootstrapping = true;
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const msg = targets[i];
+        RUNTIME.busyText = `Translating opening ${i + 1}/${targets.length}…`;
+        render(true);
+        const orig = String(msg.content || "").trim();
+        const res = await oc.generateText({
+          instruction: `Translate the following roleplay opening message into ${langName}.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the translated message with no preamble or commentary.\n\n${orig}`
+        });
+        const out = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+        if (out.length >= 8 && out !== orig) {
+          msg.content = out;
+          changed++;
+        }
+      }
+      if (changed > 0) {
+        addEvent(state, `Translated ${changed} opening message(s) to ${targetLang.toUpperCase()}.`);
+        saveState(state, false);
+        showToast(targetLang === "de" ? `Startnachrichten auf Deutsch übersetzt (${changed}).` : `Opening messages translated to English (${changed}).`, "success");
+      }
+      return changed > 0;
+    } catch (e) {
+      RUNTIME.lastBootstrapError = `Translate error: ${e?.message || "unknown"}`;
+      addEvent(state, RUNTIME.lastBootstrapError);
+      return false;
+    } finally {
+      RUNTIME.isBootstrapping = false;
+      RUNTIME.busyText = "";
+      render(true);
+    }
+  }
+
   async function runFullBootstrap(isManualReboot = false, opts = {}) {
     if (RUNTIME.isBootstrapping) return;
     const genOutfits = opts.genOutfits !== false;
     const genPreferences = opts.genPreferences === true;
+    const targetLang = getState().meta?.language || "auto";
     const coreOk = await runBootstrapCore(isManualReboot, false);
     if (!coreOk && !getCharField("roleInstruction")) {
       showToast("Bootstrap aborted: roleInstruction empty. Save & reload.", "error");
       return;
+    }
+    if (opts.translateOpening && (targetLang === "de" || targetLang === "en")) {
+      await sleep(180);
+      await runTranslateOpeningMessages(targetLang);
     }
     await sleep(220);
     const openOk = await runBootstrapOpening(false);

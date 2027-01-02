@@ -38,10 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.8.2 (Onboarding Audit Fixes)
- * - Gated MessageAdded auto-analysis on meta.onboarded and closed modal (not just watchdog)
- * - Preserved user-chosen experienceLevel when generating preferences from onboarding
- * - Keeps all v7.8.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.9.0 (Chat Language Selection & Opening Translation)
+ * - Choose chat language (auto | de | en) during onboarding or in Mehr -> System
+ * - One-time opening message translation for fresh threads (skips hiddenFrom=ai/user blocks)
+ * - Priority-1 Language directive in buildReminder when de/en is selected
+ * - Keeps all v7.8.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

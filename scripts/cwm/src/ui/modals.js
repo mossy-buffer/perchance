@@ -16,6 +16,14 @@
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="onboarding">
         <div class="cwm-title">Spielstart-Setup</div>
         <div class="cwm-muted">Lege kurz fest, was zum Start gelten soll — leere Felder werden nicht erraten.</div>
+        <div>
+          <div class="cwm-lbl">Chat-Sprache</div>
+          <select class="cwm-sel" name="language">
+            <option value="auto" ${state.meta.language === "auto" ? "selected" : ""}>Automatisch (wie Startnachrichten)</option>
+            <option value="de" ${state.meta.language === "de" ? "selected" : ""}>Deutsch</option>
+            <option value="en" ${state.meta.language === "en" ? "selected" : ""}>Englisch</option>
+          </select>
+        </div>
         <div class="cwm-grid c2">
           <div><div class="cwm-lbl">Dein Name</div><input class="cwm-in" name="userName" value="${escapeHtml(state.profile.userName)}" placeholder="${escapeHtml(uName)}"/></div>
           <div><div class="cwm-lbl">Deine Größe (optional)</div><input class="cwm-in" name="userSize" value="${escapeHtml(pi.userSize)}" placeholder="leer = nicht gesetzt"/></div>
@@ -146,6 +154,9 @@
     let isClothingEdit = false;
 
     if (t === "onboarding") {
+      const prevLang = s.meta.language || "auto";
+      const lang = getVal("language");
+      s.meta.language = LANGUAGES.includes(lang) ? lang : "auto";
       s.profile.userName = getVal("userName").trim().slice(0, 40);
       const exp = getVal("experienceLevel");
       if (EXP_LEVELS.includes(exp)) s.profile.intimacy.experienceLevel = exp;
@@ -158,6 +169,7 @@
       s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
       const genPreferences = getVal("prefMode") === "gen";
       const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
+      const wantTranslate = (s.meta.language === "de" || s.meta.language === "en") && canTranslateOpening();
       s.meta.onboarded = true;
       const { baseInhib } = getTabooBaseline(s);
       if (!s.meta.bootstrapped) s.fast.taboo.inhibition = baseInhib;
@@ -165,7 +177,9 @@
       RUNTIME.modal = null;
       render(true);
       if (!s.meta.bootstrapped) {
-        runFullBootstrap(false, { genOutfits, genPreferences });
+        runFullBootstrap(false, { genOutfits, genPreferences, translateOpening: wantTranslate });
+      } else if (wantTranslate && s.meta.language !== prevLang) {
+        runTranslateOpeningMessages(s.meta.language);
       } else if (genPreferences && !s.profile.intimacy.preferences.length) {
         runGenerateIntimacy(true);
       } else {

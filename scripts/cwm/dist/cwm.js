@@ -1,14 +1,15 @@
 /**
- * Perchance Character & World Manager 7.8.2 (Onboarding Audit Fixes)
- * - Gated MessageAdded auto-analysis on meta.onboarded and closed modal (not just watchdog)
- * - Preserved user-chosen experienceLevel when generating preferences from onboarding
- * - Keeps all v7.8.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.9.0 (Chat Language Selection & Opening Translation)
+ * - Choose chat language (auto | de | en) during onboarding or in Mehr -> System
+ * - One-time opening message translation for fresh threads (skips hiddenFrom=ai/user blocks)
+ * - Priority-1 Language directive in buildReminder when de/en is selected
+ * - Keeps all v7.8.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.8.2";
+  const VERSION = "7.9.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -51,6 +52,7 @@
   const SUBJECT_OPTIONS = ["character", "both", "user"];
   const RES_OPTIONS = ["default", "512x768", "512x512", "768x512"];
   const AUTO_IMG_MODES = ["off", "post", "parallel"];
+  const LANGUAGES = ["auto", "de", "en"];
 
   const NEGATIVE_STATS = new Set([
     "stress", "frustration", "fatigue", "tension",
@@ -110,6 +112,7 @@
     meta: {
       bootstrapped: false,
       onboarded: false,
+      language: "auto",
       openingSynced: false,
       turnCounter: 0,
       lastMsgSig: "",
@@ -502,6 +505,7 @@
     if (!isObj(m.meta.decayCarry)) m.meta.decayCarry = {};
     if (!isObj(m.meta.stagePending)) m.meta.stagePending = { target: "", streak: 0 };
     if (!Array.isArray(m.memory.archive)) m.memory.archive = [];
+    if (!LANGUAGES.includes(m.meta.language)) m.meta.language = "auto";
     const rawMeta = oc.thread.customData.cwm7?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     m.version = VERSION;
@@ -1723,6 +1727,11 @@
     const blocks = [];
 
     blocks.push({ p: 1, t: `[Now: ${formatTime(w.time)}, ${getTimeOfDay(w.time)} | Privacy: ${w.privacy}]` });
+    if (state.meta?.language === "de") {
+      blocks.push({ p: 1, t: `Language: Respond strictly in natural German (prose, dialogue, thoughts).` });
+    } else if (state.meta?.language === "en") {
+      blocks.push({ p: 1, t: `Language: Respond strictly in natural English (prose, dialogue, thoughts).` });
+    }
 
     // Only soften casual-banter when arousal is genuinely high AND inhibition is already low
     const highActiveTension = f.intimacy.arousal >= 55 && f.taboo.inhibition < 45;
@@ -2973,14 +2982,73 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     } finally { RUNTIME.isBootstrapping = false; RUNTIME.busyText = ""; render(true); }
   }
 
+  function canTranslateOpening() {
+    if (typeof oc === "undefined" || !Array.isArray(oc.thread?.messages)) return false;
+    return !oc.thread.messages.some((m) => m?.author === "user" && String(m.content || "").trim());
+  }
+
+  async function runTranslateOpeningMessages(targetLang) {
+    if (RUNTIME.isBootstrapping) return false;
+    if (targetLang !== "de" && targetLang !== "en") return false;
+    if (typeof oc?.generateText !== "function" || !canTranslateOpening()) return false;
+    const targets = oc.thread.messages.filter((m) => {
+      if (!m || (m.author !== "system" && m.author !== "ai")) return false;
+      const hf = Array.isArray(m.hiddenFrom) ? m.hiddenFrom : [];
+      if (hf.includes("ai") || hf.includes("user")) return false;
+      const txt = String(m.content || "").trim();
+      return txt.length >= 12 && !txt.startsWith("<details");
+    });
+    if (!targets.length) return false;
+
+    const langName = targetLang === "de" ? "natural, idiomatic German" : "natural, idiomatic English";
+    const state = getState();
+    let changed = 0;
+    RUNTIME.isBootstrapping = true;
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const msg = targets[i];
+        RUNTIME.busyText = `Translating opening ${i + 1}/${targets.length}…`;
+        render(true);
+        const orig = String(msg.content || "").trim();
+        const res = await oc.generateText({
+          instruction: `Translate the following roleplay opening message into ${langName}.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the translated message with no preamble or commentary.\n\n${orig}`
+        });
+        const out = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+        if (out.length >= 8 && out !== orig) {
+          msg.content = out;
+          changed++;
+        }
+      }
+      if (changed > 0) {
+        addEvent(state, `Translated ${changed} opening message(s) to ${targetLang.toUpperCase()}.`);
+        saveState(state, false);
+        showToast(targetLang === "de" ? `Startnachrichten auf Deutsch übersetzt (${changed}).` : `Opening messages translated to English (${changed}).`, "success");
+      }
+      return changed > 0;
+    } catch (e) {
+      RUNTIME.lastBootstrapError = `Translate error: ${e?.message || "unknown"}`;
+      addEvent(state, RUNTIME.lastBootstrapError);
+      return false;
+    } finally {
+      RUNTIME.isBootstrapping = false;
+      RUNTIME.busyText = "";
+      render(true);
+    }
+  }
+
   async function runFullBootstrap(isManualReboot = false, opts = {}) {
     if (RUNTIME.isBootstrapping) return;
     const genOutfits = opts.genOutfits !== false;
     const genPreferences = opts.genPreferences === true;
+    const targetLang = getState().meta?.language || "auto";
     const coreOk = await runBootstrapCore(isManualReboot, false);
     if (!coreOk && !getCharField("roleInstruction")) {
       showToast("Bootstrap aborted: roleInstruction empty. Save & reload.", "error");
       return;
+    }
+    if (opts.translateOpening && (targetLang === "de" || targetLang === "en")) {
+      await sleep(180);
+      await runTranslateOpeningMessages(targetLang);
     }
     await sleep(220);
     const openOk = await runBootstrapOpening(false);
@@ -3599,6 +3667,14 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="onboarding">
         <div class="cwm-title">Spielstart-Setup</div>
         <div class="cwm-muted">Lege kurz fest, was zum Start gelten soll — leere Felder werden nicht erraten.</div>
+        <div>
+          <div class="cwm-lbl">Chat-Sprache</div>
+          <select class="cwm-sel" name="language">
+            <option value="auto" ${state.meta.language === "auto" ? "selected" : ""}>Automatisch (wie Startnachrichten)</option>
+            <option value="de" ${state.meta.language === "de" ? "selected" : ""}>Deutsch</option>
+            <option value="en" ${state.meta.language === "en" ? "selected" : ""}>Englisch</option>
+          </select>
+        </div>
         <div class="cwm-grid c2">
           <div><div class="cwm-lbl">Dein Name</div><input class="cwm-in" name="userName" value="${escapeHtml(state.profile.userName)}" placeholder="${escapeHtml(uName)}"/></div>
           <div><div class="cwm-lbl">Deine Größe (optional)</div><input class="cwm-in" name="userSize" value="${escapeHtml(pi.userSize)}" placeholder="leer = nicht gesetzt"/></div>
@@ -3729,6 +3805,9 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     let isClothingEdit = false;
 
     if (t === "onboarding") {
+      const prevLang = s.meta.language || "auto";
+      const lang = getVal("language");
+      s.meta.language = LANGUAGES.includes(lang) ? lang : "auto";
       s.profile.userName = getVal("userName").trim().slice(0, 40);
       const exp = getVal("experienceLevel");
       if (EXP_LEVELS.includes(exp)) s.profile.intimacy.experienceLevel = exp;
@@ -3741,6 +3820,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
       const genPreferences = getVal("prefMode") === "gen";
       const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
+      const wantTranslate = (s.meta.language === "de" || s.meta.language === "en") && canTranslateOpening();
       s.meta.onboarded = true;
       const { baseInhib } = getTabooBaseline(s);
       if (!s.meta.bootstrapped) s.fast.taboo.inhibition = baseInhib;
@@ -3748,7 +3828,9 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       RUNTIME.modal = null;
       render(true);
       if (!s.meta.bootstrapped) {
-        runFullBootstrap(false, { genOutfits, genPreferences });
+        runFullBootstrap(false, { genOutfits, genPreferences, translateOpening: wantTranslate });
+      } else if (wantTranslate && s.meta.language !== prevLang) {
+        runTranslateOpeningMessages(s.meta.language);
       } else if (genPreferences && !s.profile.intimacy.preferences.length) {
         runGenerateIntimacy(true);
       } else {
@@ -3960,7 +4042,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             <strong style="font-size:13.5px;">Spielstart-Setup</strong>
             <span class="cwm-chip cwm-chip-stage">Optional</span>
           </div>
-          <div class="cwm-muted">Wähle bewusst Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
+          <div class="cwm-muted">Wähle bewusst Sprache, Name, Erfahrung, Kleidungslimit & Vorlieben — nichts wird ungefragt erraten.</div>
           <div class="cwm-grid c2">
             <button type="button" class="cwm-btn cwm-btn-p cwm-btn-sm" data-act="modal" data-m="onboarding">Setup starten</button>
             <button type="button" class="cwm-btn cwm-btn-sm" data-act="skipOnboard">Überspringen</button>
@@ -4380,6 +4462,14 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         const diagRoleLen = getCharField("roleInstruction").length;
         const diagInitLen = getCharField("initialMessages").length;
         pane = `<div class="cwm-card">
+          <div>
+            <div class="cwm-lbl">Chat-Sprache</div>
+            <select class="cwm-sel" data-set="meta.language">
+              <option value="auto" ${s.meta.language === "auto" ? "selected" : ""}>Automatisch</option>
+              <option value="de" ${s.meta.language === "de" ? "selected" : ""}>Deutsch</option>
+              <option value="en" ${s.meta.language === "en" ? "selected" : ""}>Englisch</option>
+            </select>
+          </div>
           <div class="cwm-grid c3">
             <button type="button" class="cwm-btn cwm-btn-sm ${o.postChatDeltas ? "cwm-btn-on" : ""}" data-act="tog" data-k="postChatDeltas">Deltas: ${o.postChatDeltas ? "AN" : "AUS"}</button>
             <button type="button" class="cwm-btn cwm-btn-sm ${o.autoNpcEvents ? "cwm-btn-on" : ""}" data-act="tog" data-k="autoNpcEvents">NPCs: ${o.autoNpcEvents ? "AN" : "AUS"}</button>

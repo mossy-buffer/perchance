@@ -1,4 +1,4 @@
-  const VERSION = "7.8.2";
+  const VERSION = "7.9.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -41,6 +41,7 @@
   const SUBJECT_OPTIONS = ["character", "both", "user"];
   const RES_OPTIONS = ["default", "512x768", "512x512", "768x512"];
   const AUTO_IMG_MODES = ["off", "post", "parallel"];
+  const LANGUAGES = ["auto", "de", "en"];
 
   const NEGATIVE_STATS = new Set([
     "stress", "frustration", "fatigue", "tension",
@@ -100,6 +101,7 @@
     meta: {
       bootstrapped: false,
       onboarded: false,
+      language: "auto",
       openingSynced: false,
       turnCounter: 0,
       lastMsgSig: "",
