@@ -18,7 +18,12 @@
       else if (a === "boot") runFullBootstrap(true);
       else if (a === "bootCore") runBootstrapCore(true, true);
       else if (a === "syncOpen") runBootstrapOpening(true);
-      else if (a === "skipOnboard") { s.meta.onboarded = true; saveState(s, false); render(true); }
+      else if (a === "skipOnboard") {
+        s.meta.onboarded = true;
+        saveState(s, false);
+        render(true);
+        if (!s.meta.bootstrapped) runFullBootstrap(false);
+      }
       else if (a === "analyze") enqueueAnalysis(false);
       else if (a === "rollback" && s.snapshots.length >= 2) {
         s.snapshots.pop();
@@ -220,7 +225,7 @@
       registerLeakGuardPipeline();
       saveState(s, false);
       render(true);
-      if (!s.meta.bootstrapped) runFullBootstrap(false);
+      if (s.meta.onboarded && !s.meta.bootstrapped) runFullBootstrap(false);
       if (typeof oc !== "undefined" && oc.thread?.on && !window.__CWM_V7_BOUND__) {
         window.__CWM_V7_BOUND__ = true;
         oc.thread.on("MessageAdded", (p) => { if (typeof window.__CWM_V7_MSG__ === "function") window.__CWM_V7_MSG__(p); });
@@ -231,9 +236,9 @@
       if (!window.__CWM_V7_WATCH__) {
         window.__CWM_V7_WATCH__ = setInterval(() => {
           try {
-            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length) return;
+            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = getState();
-            if (!st.meta?.options?.autoAnalyze) return;
+            if (!st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
             const msgs = getNonSystemMessages();
             if (!msgs.length) return;
             const latest = msgs[msgs.length - 1];

@@ -64,6 +64,10 @@
       bindEvents(root);
     }
     const ae = document.activeElement;
+    const modalInDom = !!root.querySelector(".cwm-modal-bg");
+    if (RUNTIME.modal && modalInDom) {
+      RUNTIME.pendingRender = true; return;
+    }
     if (!force && (RUNTIME.modal || (ae && root.contains(ae) && ["TEXTAREA", "INPUT", "SELECT"].includes(ae.tagName) && ae.type !== "range"))) {
       RUNTIME.pendingRender = true; return;
     }

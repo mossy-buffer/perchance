@@ -38,12 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.8.0 (Guided Onboarding Setup)
- * - Guided Onboarding/Setup modal on new chats: consciously pick name, sizes (optional),
- *   experience/taboo baseline, start allure limit, auto-wardrobe, and whether to leave
- *   preferences empty or generate them from the character profile
- * - Existing bootstrapped chats auto-mark onboarded=true; re-openable via Mehr -> System
- * - Keeps all v7.7.3-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.8.1 (Wait for Setup & Modal Render Protection)
+ * - Auto-bootstrap and auto-analyze watchdog now wait until onboarding is completed/skipped
+ * - Open modals are protected from background render(true) wipes during async steps
+ * - Skipping onboarding on a fresh chat cleanly triggers bootstrap afterwards
+ * - Keeps all v7.8.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

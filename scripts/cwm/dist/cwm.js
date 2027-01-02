@@ -1,16 +1,15 @@
 /**
- * Perchance Character & World Manager 7.8.0 (Guided Onboarding Setup)
- * - Guided Onboarding/Setup modal on new chats: consciously pick name, sizes (optional),
- *   experience/taboo baseline, start allure limit, auto-wardrobe, and whether to leave
- *   preferences empty or generate them from the character profile
- * - Existing bootstrapped chats auto-mark onboarded=true; re-openable via Mehr -> System
- * - Keeps all v7.7.3-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.8.1 (Wait for Setup & Modal Render Protection)
+ * - Auto-bootstrap and auto-analyze watchdog now wait until onboarding is completed/skipped
+ * - Open modals are protected from background render(true) wipes during async steps
+ * - Skipping onboarding on a fresh chat cleanly triggers bootstrap afterwards
+ * - Keeps all v7.8.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.8.0";
+  const VERSION = "7.8.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -3918,6 +3917,10 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       bindEvents(root);
     }
     const ae = document.activeElement;
+    const modalInDom = !!root.querySelector(".cwm-modal-bg");
+    if (RUNTIME.modal && modalInDom) {
+      RUNTIME.pendingRender = true; return;
+    }
     if (!force && (RUNTIME.modal || (ae && root.contains(ae) && ["TEXTAREA", "INPUT", "SELECT"].includes(ae.tagName) && ae.type !== "range"))) {
       RUNTIME.pendingRender = true; return;
     }
@@ -4456,7 +4459,12 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       else if (a === "boot") runFullBootstrap(true);
       else if (a === "bootCore") runBootstrapCore(true, true);
       else if (a === "syncOpen") runBootstrapOpening(true);
-      else if (a === "skipOnboard") { s.meta.onboarded = true; saveState(s, false); render(true); }
+      else if (a === "skipOnboard") {
+        s.meta.onboarded = true;
+        saveState(s, false);
+        render(true);
+        if (!s.meta.bootstrapped) runFullBootstrap(false);
+      }
       else if (a === "analyze") enqueueAnalysis(false);
       else if (a === "rollback" && s.snapshots.length >= 2) {
         s.snapshots.pop();
@@ -4658,7 +4666,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       registerLeakGuardPipeline();
       saveState(s, false);
       render(true);
-      if (!s.meta.bootstrapped) runFullBootstrap(false);
+      if (s.meta.onboarded && !s.meta.bootstrapped) runFullBootstrap(false);
       if (typeof oc !== "undefined" && oc.thread?.on && !window.__CWM_V7_BOUND__) {
         window.__CWM_V7_BOUND__ = true;
         oc.thread.on("MessageAdded", (p) => { if (typeof window.__CWM_V7_MSG__ === "function") window.__CWM_V7_MSG__(p); });
@@ -4669,9 +4677,9 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       if (!window.__CWM_V7_WATCH__) {
         window.__CWM_V7_WATCH__ = setInterval(() => {
           try {
-            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length) return;
+            if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = getState();
-            if (!st.meta?.options?.autoAnalyze) return;
+            if (!st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
             const msgs = getNonSystemMessages();
             if (!msgs.length) return;
             const latest = msgs[msgs.length - 1];
