@@ -119,7 +119,7 @@ Return JSON with these exact keys:
         const { raw, data: p } = await generateJson(bodyPrompt, true);
         if (p) {
           const vis = p.visualAppearance || p.appearance || "";
-          if (typeof vis === "string" && vis.trim() && !vis.includes("<")) {
+          if (typeof vis === "string" && vis.trim() && !vis.includes("<") && (overwrite || !state.profile.visualAppearance.trim())) {
             state.profile.visualAppearance = vis.trim().slice(0, 220);
           }
           if (typeof p.userVisualAppearance === "string" && p.userVisualAppearance.trim() && !p.userVisualAppearance.includes("<") && (overwrite || !state.profile.userVisualAppearance.trim())) {
@@ -128,7 +128,7 @@ Return JSON with these exact keys:
           const bSrc = isObj(p.body) ? p.body : (isObj(p.Body) ? p.Body : p);
           for (const [k] of BODY_TEXT_FIELDS) {
             const val = lookupAliasedField(bSrc, k) || lookupAliasedField(p, k);
-            if (val && !val.includes("<")) {
+            if (val && !val.includes("<") && (overwrite || !String(state.profile.body[k] || "").trim())) {
               state.profile.body[k] = val.slice(0, 70);
               bodyFilled++;
             }
@@ -161,7 +161,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       for (let attempt = 0; attempt < 2 && !styleOk; attempt++) {
         const { raw, data: p } = await generateJson(stylePrompt, true);
         if (p) {
-          if (typeof p.relationshipBaseline === "string" && p.relationshipBaseline.trim() && !p.relationshipBaseline.includes("<")) {
+          if (typeof p.relationshipBaseline === "string" && p.relationshipBaseline.trim() && !p.relationshipBaseline.includes("<") && (overwrite || !state.profile.relationshipBaseline.trim())) {
             state.profile.relationshipBaseline = p.relationshipBaseline.trim().slice(0, 220);
           }
           const fs = flattenStyleProfile(p.styleProfile);
@@ -194,8 +194,10 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
         state.clothing.dislikes = rawDis.length ? rawDis : extractDislikesFallback(initCleanText);
       }
 
-      addEvent(state, `Core bootstrapped (${bodyFilled} LLM + ${regexAdded} regex body fields, ${state.clothing.dislikes.length} dislikes).`);
-      saveState(state, true);
+      if (bodyOk || styleOk) {
+        addEvent(state, `Core bootstrapped (${bodyFilled} LLM + ${regexAdded} regex body fields, ${state.clothing.dislikes.length} dislikes).`);
+        saveState(state, true);
+      }
       if (showMsg) showToast(bodyOk ? `Body & Style ready (${bodyFilled + regexAdded} fields).` : "Body extraction incomplete (see Debug).", bodyOk ? "success" : "error");
     } finally {
       RUNTIME.isBootstrapping = false;
@@ -272,12 +274,12 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
             state.clothing.wardrobe.push({ id: uid("wd"), name: nm, intendedFor: cat, allure, intent: "", items: deepClone(parsed) });
           }
         }
-        if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); }
+        if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); state.meta.threadsTurn = Number(state.meta.turnCounter) || 0; }
         if (Array.isArray(p.schedule) && !state.fast.agenda.schedule.length) {
           state.fast.agenda.schedule = p.schedule.filter((s) => s?.title).slice(0, 5).map((s) => ({ id: uid("sch"), time: String(s.time || "").slice(0, 10), title: String(s.title).slice(0, 80), status: "pending" }));
         }
         if (Array.isArray(p.npcs) && p.npcs.length) state.world.npcs = p.npcs.filter((n) => n?.name).slice(0, 6).map((n) => ({ id: uid("npc"), name: String(n.name).slice(0, 50), relation: String(n.relation || "").slice(0, 40), location: String(n.location || "Off-screen").slice(0, 50), status: String(n.status || "").slice(0, 60) }));
-        if (p.sceneFocus) state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160);
+        if (p.sceneFocus) { state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160); state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0; }
         state.meta.openingSynced = true;
         pushSnapshot(state, getLatestMsgSig(), getNonSystemMessages().length);
         saveState(state, false);

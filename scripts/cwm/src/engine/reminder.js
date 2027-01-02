@@ -100,10 +100,8 @@
     const f = state.fast, s = state.slow, w = state.world, r = s.relationship, pi = state.profile.intimacy;
     const chName = getCharName(), uName = getUserName(state);
 
-    const nonSysAll = getNonSystemMessages();
-    const recentSample = nonSysAll.slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
     const langPref = state.meta?.language || "auto";
-    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useGerman = isGermanActive(state);
     const useEnglish = langPref === "en";
 
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
@@ -194,7 +192,8 @@
       blocks.push({ p: 1, t: `Anti-repeat: Do NOT reuse earlier phrasing or repeat the previous action; advance the scene with a fresh beat.` });
     }
     // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
-    const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 || outer.length === 0 ||
+    const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 ||
+      (outer.length === 0 && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
       ((f.taboo.innerConflict >= 32 || f.taboo.guilt >= 28) && (f.intimacy.arousal >= 20 || f.intimacy.desire >= 25));
 
     if (clothRel && (state.clothing.wardrobe.length > 0 || state.clothing.styleProfile)) {
@@ -239,6 +238,7 @@
     const goalFresh = f.agenda.currentGoal && ((curT - (Number(state.meta?.goalTurn) || 0)) <= 6);
     const actFresh = activeActs.length && ((curT - (Number(state.meta?.activityTurn) || 0)) <= 6);
     const threadsFresh = f.openThreads.length && ((curT - (Number(state.meta?.threadsTurn) || 0)) <= 8);
+    const sessionFresh = hasSession && ((curT - (Number(state.meta?.sessionTurn) || 0)) <= 10);
     const due = getDueScheduleItem(state);
     const planParts = [];
     if (goalFresh) planParts.push(`Goal: ${f.agenda.currentGoal}`);
@@ -247,7 +247,7 @@
     if (threadsFresh) planParts.push(`Open: ${f.openThreads.join("; ")}`);
     if (planParts.length) blocks.push({ p: 2, t: planParts.join(" | ") + "." });
 
-    if (hasSession) {
+    if (sessionFresh) {
       const sp = [`Session (${ses.type}, ${ses.phase}${ses.round > 0 ? `, r${ses.round}` : ""}): ${ses.title}`];
       if (ses.turn) sp.push(`Turn: ${ses.turn === "user" ? uName : (ses.turn === "character" ? chName : "both")}`);
       if (ses.rules) sp.push(`Rules: ${ses.rules}`);
@@ -283,14 +283,15 @@
       blocks.push({ p: 2, t: `Recall: ${recalled.map((m) => m.text).join(" | ")}.` });
     }
 
+    const focusAge = curT - (Number(state.meta?.sceneFocusTurn) || 0);
+    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 2, t: `Focus (current): ${f.sceneFocus}` });
+
     const growth = [...s.traits.slice(-2), ...s.habits.slice(-2), ...s.learnedPrefs.slice(-2)];
     if (growth.length) blocks.push({ p: 3, t: `Growth: ${growth.join("; ")}.` });
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
-    const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
-    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
-    const nowOutfitBrief = outer.length ? outer.slice(0, 3).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const nowOutfitBrief = outer.length ? outer.slice(0, 6).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
     const closingLine = useGerman
       ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish
@@ -311,10 +312,9 @@
   }
 
   function syncReminder(state) {
-    if (typeof oc === "undefined") return;
-    // Perchance docs: oc.character.reminderMessage affects ALL threads; prefer thread-specific override!
-    const target = oc.thread?.character || oc.character;
-    if (!target) return;
+    if (typeof oc === "undefined" || !oc.thread?.character) return;
+    // Perchance docs: NEVER write global oc.character.reminderMessage (affects ALL threads).
+    const target = oc.thread.character;
 
     const remBlock = buildReminder(state);
     const cur = String(target.reminderMessage || oc.character?.reminderMessage || "");

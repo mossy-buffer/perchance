@@ -1,7 +1,7 @@
   function getCharField(key) {
     if (typeof oc === "undefined") return "";
-    const candidates = [oc.character?.[key], oc.thread?.character?.[key]];
-    let best = "";
+    // Strict precedence: thread override wins if non-empty, otherwise global oc.character
+    const candidates = [oc.thread?.character?.[key], oc.character?.[key]];
     for (const c of candidates) {
       if (c === undefined || c === null) continue;
       let str = "";
@@ -9,9 +9,17 @@
       else if (Array.isArray(c)) {
         str = c.map((m) => (typeof m === "string" ? m : (m?.content ? `[${String(m.author || "ai").toUpperCase()}]: ${m.content}` : ""))).filter(Boolean).join("\n").trim();
       } else if (isObj(c)) str = JSON.stringify(c);
-      if (str.length > best.length) best = str;
+      if (str) return str;
     }
-    return best;
+    return "";
+  }
+
+  function isGermanActive(state = null) {
+    const langPref = state?.meta?.language || "auto";
+    if (langPref === "de") return true;
+    if (langPref === "en") return false;
+    const sample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    return /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(sample);
   }
 
   function getUserDescText() {
@@ -47,7 +55,7 @@
   function stripLeakedReminderText(rawTxt) {
     if (typeof rawTxt !== "string") return rawTxt;
     let txt = rawTxt.replace(/<!--\s*CWM_START\s*-->[\s\S]*?(?:<!--\s*CWM_END\s*-->|$)/gi, "").trim();
-    const leakRx = /(?:^|\n|\s{2,})(?:\[INTERNAL DIRECTOR NOTES[^\]]*\]|\[Now:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}[^\]]*\]|CURRENT OUTFIT\s*\(ground truth[^)]*\):)/i;
+    const leakRx = /(?:^|\n|\s{2,})(?:\[INTERNAL DIRECTOR NOTES[^\]]*\]|\[Now:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}[^\]]*\]|Outfit\s*\(current truth\):|CURRENT OUTFIT\s*\(ground truth[^)]*\):)/i;
     const m = txt.match(leakRx);
     if (m && typeof m.index === "number") {
       if (m.index >= 15) {
@@ -116,17 +124,22 @@
     } catch (_) {}
   }
 
+  function removeHiddenFromUserByPrefix(prefix) {
+    try {
+      if (!prefix || typeof oc === "undefined" || !oc.thread || !Array.isArray(oc.thread.messages)) return;
+      for (let i = oc.thread.messages.length - 1; i >= 0; i--) {
+        const msg = oc.thread.messages[i];
+        if (msg?.author === "system" && Array.isArray(msg.hiddenFrom) && msg.hiddenFrom.includes("user") && String(msg.content || "").startsWith(prefix)) {
+          oc.thread.messages.splice(i, 1);
+        }
+      }
+    } catch (_) {}
+  }
+
   function postHiddenFromUser(content, replacePrefix = "") {
     try {
       if (typeof oc === "undefined" || !oc.thread || !Array.isArray(oc.thread.messages)) return;
-      if (replacePrefix) {
-        for (let i = oc.thread.messages.length - 1; i >= 0; i--) {
-          const msg = oc.thread.messages[i];
-          if (msg?.author === "system" && Array.isArray(msg.hiddenFrom) && msg.hiddenFrom.includes("user") && String(msg.content || "").startsWith(replacePrefix)) {
-            oc.thread.messages.splice(i, 1);
-          }
-        }
-      }
+      if (replacePrefix) removeHiddenFromUserByPrefix(replacePrefix);
       oc.thread.messages.push({ author: "system", content: String(content), hiddenFrom: ["user"], expectsReply: false });
     } catch (_) {}
   }

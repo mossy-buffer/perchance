@@ -1,4 +1,4 @@
-  const VERSION = "7.13.0";
+  const VERSION = "7.14.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -104,6 +104,11 @@
       language: "auto",
       openingSynced: false,
       turnCounter: 0,
+      goalTurn: 0,
+      activityTurn: 0,
+      threadsTurn: 0,
+      sceneFocusTurn: 0,
+      sessionTurn: 0,
       lastMsgSig: "",
       lastSummaryTurn: 0,
       originalReminder: "",

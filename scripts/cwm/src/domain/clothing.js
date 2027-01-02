@@ -341,7 +341,10 @@
     const allure = inferOutfitAllure(wd, outer);
     state.clothing.outfit = { name: wd.name, intent: wd.intent || "", intendedFor: wd.intendedFor || "Everyday", allure };
     state.clothing.items = [...outer, ...keptUw];
-    if (isSwim) state.clothing.activeUnderwearName = "None (Swimwear)";
+    if (isSwim) {
+      state.clothing.activeUnderwearName = "None (Swimwear)";
+      removeHiddenFromUserByPrefix("[System Underwear Update:");
+    }
     applyOutfitChangeImpact(state, prevAllure, allure, prevOuter.length > 0, outer.length > 0);
     if (announce) {
       const tag = formatOutfitTag(state.clothing.outfit, outer);
@@ -368,7 +371,7 @@
 
   function removeLayerItems(state, mode) {
     const prevOuter = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
-    const prevAllure = prevOuter.length ? inferOutfitAllure(state.clothing.outfit, prevOuter) : "revealing";
+    const prevAllure = prevOuter.length ? inferOutfitAllure({ name: "" }, prevOuter) : "revealing";
     let changed = 0;
     for (const item of state.clothing.items) {
       if (item.status !== "worn") continue;
@@ -380,11 +383,21 @@
     }
     if (changed > 0) {
       const remOuter = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
+      const newAllure = remOuter.length ? inferOutfitAllure({ name: "" }, remOuter) : "revealing";
       if (mode === "all" || remOuter.length === 0) {
         state.clothing.outfit.name = "Unclothed";
         state.clothing.outfit.allure = "revealing";
+        removeHiddenFromUserByPrefix("[System Outfit Update:");
+      } else if (mode === "outer") {
+        state.clothing.outfit.allure = newAllure;
+        removeHiddenFromUserByPrefix("[System Outfit Update:");
       }
-      applyOutfitChangeImpact(state, prevAllure, "revealing", prevOuter.length > 0, remOuter.length > 0);
+      if (mode === "all" || mode === "underwear") {
+        removeHiddenFromUserByPrefix("[System Underwear Update:");
+      }
+      if (mode !== "underwear" || remOuter.length === 0) {
+        applyOutfitChangeImpact(state, prevAllure, newAllure, prevOuter.length > 0, remOuter.length > 0);
+      }
       addEvent(state, `Undressed (${mode}: ${changed} item${changed > 1 ? "s" : ""} removed).`);
     }
     return changed;

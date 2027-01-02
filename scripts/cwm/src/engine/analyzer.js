@@ -17,9 +17,7 @@
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
     const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
-    const langPref = state.meta?.language || "auto";
-    const recentSample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
-    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useGerman = isGermanActive(state);
     try {
       const res = await oc.generateText({
         instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain ${useGerman ? "German" : "English"}, factual, past tense). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
@@ -40,9 +38,10 @@
     const isDeepNight = Number.isFinite(hour) && hour >= 1 && hour < 6;
     if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || state.meta.turnCounter % 6 !== 0)) return;
     try {
+      const useGerman = isGermanActive(state);
       const npcStr = state.world.npcs.map((n) => `${n.name} (${n.relation}, at ${n.location}, ${n.status})`).join("; ");
       const sceneHint = state.fast.sceneFocus ? ` Current scene: ${state.fast.sceneFocus}.` : "";
-      const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}).${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
+      const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}) in ${useGerman ? "natural German" : "natural English"}.${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
       if (p?.event) {
         state.world.pendingNpcEvent = String(p.event).trim().slice(0, 160);
         if (p.npcName && p.newStatus) {
@@ -108,7 +107,11 @@
       if (startIdx < 0 || startIdx >= msgs.length) startIdx = Math.max(0, msgs.length - 2);
 
       const chName = getCharName(), uName = getUserName(state);
-      const fmt = (m) => `${m.author === "ai" ? chName : uName}: ${String(m.content || "").slice(0, 750)}`;
+      const fmt = (m) => {
+        const raw = String(m.content || "");
+        const trimmed = raw.length > 750 ? `${raw.slice(0, 250)}\n…\n${raw.slice(-500)}` : raw;
+        return `${m.author === "ai" ? chName : uName}: ${trimmed}`;
+      };
       const newMsgs = msgs.slice(startIdx).slice(-4);
       const ctxStart = Math.max(0, msgs.length - newMsgs.length - 2);
       const ctxMsgs = msgs.slice(ctxStart, msgs.length - newMsgs.length);
@@ -122,8 +125,10 @@
         worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name),
         wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
         underwear: state.clothing.underwearSets.map((x) => x.name),
+        npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location})`),
         hasSeenUser: !!state.profile.intimacy.hasSeenUser,
         goal: state.fast.agenda.currentGoal,
+        sceneFocus: state.fast.sceneFocus,
         schedule: state.fast.agenda.schedule.filter((s) => s.status === "pending").map((s) => `${s.time} ${s.title}`),
         activities: state.fast.activities.filter((a) => a.status === "active").map((a) => a.name),
         threads: state.fast.openThreads,
@@ -146,7 +151,7 @@ RULES:
   - Bulk strip: "undress":"outer"|"underwear"|"all".
   - Individual removal: "removeItems":["item1","item2"] using short names from worn.
   - Preset switch: "wearWardrobe" (exact name from wardrobe) or "wearUnderwear".
-  - Put on / wet / disheveled / new item: "clothingUpdates":[{"name":"","c":"","cut":"","mat":"","status":"worn|removed","condition":""}].
+  - Put on / wet / disheveled / new item: "clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}].
 - Set "sawUserIntimate":true ONLY if hasSeenUser is false and ${chName} sees/feels ${uName}'s intimate size for the first time in [NEW].
 
 State: ${JSON.stringify(ctx)}
@@ -166,8 +171,15 @@ Allowed keys (omit unchanged!):
         facts = retry.data;
       }
       if (!facts) { showToast("Analyzer JSON invalid after retry — skipped safely.", "error"); return; }
+      if (getLatestMsgSig() !== latestSig) {
+        addEvent(state, "Analyzer skipped stale result (thread changed in flight).", "low");
+        return;
+      }
 
-      if (isNewAiReply && state.world.pendingNpcEvent) state.world.pendingNpcEvent = "";
+      if (isNewAiReply && state.world.pendingNpcEvent) {
+        state.world.pendingNpcEvent = "";
+        removeHiddenFromUserByPrefix("[Off-screen event:");
+      }
       RUNTIME.preReplyHint = "";
 
       const prevSnap = state.snapshots.length ? state.snapshots[state.snapshots.length - 1].state : captureSnapshotPayload(state);
@@ -239,9 +251,8 @@ Allowed keys (omit unchanged!):
 
       const newTimeStr = formatTime(state.world.time);
       const tod = getTimeOfDay(state.world.time);
-      const langPref = state.meta?.language || "auto";
       const recentMsgs = getNonSystemMessages().slice(-4).map((m) => `${m.author}: ${String(m.content || "").slice(0, 220)}`).join("\n");
-      const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentMsgs));
+      const useGerman = isGermanActive(state);
       const langName = useGerman ? "natural German" : "natural English";
 
       let story = "";
@@ -255,6 +266,10 @@ Allowed keys (omit unchanged!):
           pendingPlans: (state.fast.agenda.schedule || []).filter((s) => s.status === "pending").slice(0, 2).map((s) => `${s.time} ${s.title}`),
           stage: state.slow.relationship.stage,
           mood: state.fast.mood.primary,
+          outfit: state.clothing.outfit.name,
+          worn: state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i)).map((i) => i.name).slice(0, 6),
+          sceneFocus: state.fast.sceneFocus || "",
+          ...(state.fast.session?.type !== "none" && state.fast.session?.title ? { session: state.fast.session } : {}),
           lastLocations: { [uName]: state.world.locations.user.location, [chName]: state.world.locations.character.location }
         };
         const res = await oc.generateText({

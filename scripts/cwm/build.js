@@ -38,12 +38,15 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.13.0 (Current-Reality Anchor & Plan Expiry)
- * - Expires stale Goal (6 turns), Doing (6 turns), and Open threads (8 turns) in buildReminder()
- * - Clears stale sceneFocus automatically when character location changes
- * - Embeds exact current location + worn outfit right inside the final recency anchor line
- * - Reminds analyzer to resolve completed goals/threads when characters have already arrived
- * - Keeps all v7.12.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.14.0 (P0 + P1 Audit Fixes)
+ * - P0: Fixed removeLayerItems underwear allure shock; added full meta.*Turn lifecycle & migration
+ * - P1: Strict thread-first getCharField; updated Leak-Guard regex; centralized isGermanActive();
+ *   cleanup of stale [Off-screen event:]/[System Outfit/Underwear Update:] messages;
+ *   in-flight analyzer cancel check on delete/reroll; layer in clothingUpdates schema;
+ *   Focus p:2 priority, session expiry, Intimacy trigger guard, no global oc.character write fallback;
+ *   stale outfit.name allure fix & damped negative spiral; Unknown excluded from sameRoom;
+ *   guarded runBootstrapCore overwrites; deferred reminderMessage sync while typing
+ * - Keeps all v7.13.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

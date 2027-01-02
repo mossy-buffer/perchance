@@ -146,22 +146,27 @@
         const key = e.target.dataset.csv;
         const max = key === "fast.openThreads" ? MAX_OPEN_THREADS : (key === "fast.session.history" ? MAX_SESSION_HISTORY : (key === "fast.phys.bodyCondition" ? 4 : ((key === "world.places" || key === "clothing.dislikes") ? 15 : MAX_SLOW_LIST)));
         setPath(s, key, String(e.target.value || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, max));
-        debouncedSaveState(key !== "clothing.dislikes"); refreshLivePreviews(s); return;
+        if (key === "fast.openThreads" && s.meta) s.meta.threadsTurn = Number(s.meta.turnCounter) || 0;
+        debouncedSaveState(key !== "clothing.dislikes", e.type === "change"); refreshLivePreviews(s); return;
       }
       if (e.target.dataset.set) {
-        const val = e.target.dataset.num ? clamp(e.target.value, e.target.min ? Number(e.target.min) : 0, 100) : e.target.value;
+        const maxAttr = e.target.getAttribute("max");
+        const maxNum = maxAttr !== null && maxAttr !== "" ? Number(maxAttr) : (e.target.dataset.set === "fast.session.round" ? 9999 : 100);
+        const val = e.target.dataset.num ? clamp(e.target.value, e.target.min ? Number(e.target.min) : 0, maxNum) : e.target.value;
         setPath(s, e.target.dataset.set, val);
+        if (e.target.dataset.set === "fast.agenda.currentGoal" && s.meta) s.meta.goalTurn = val ? (Number(s.meta.turnCounter) || 0) : -99;
+        if (e.target.dataset.set === "fast.sceneFocus" && s.meta) s.meta.sceneFocusTurn = val ? (Number(s.meta.turnCounter) || 0) : -99;
         if (e.target.type === "range") {
           const badge = e.target.previousElementSibling?.querySelector(".cwm-chip");
           if (badge) badge.textContent = String(val);
         }
-        debouncedSaveState(true);
+        debouncedSaveState(true, e.type === "change" || e.target.type === "range");
         refreshLivePreviews(s);
         if (e.target.dataset.set.startsWith("profile.intimacy.")) {
           const tierChip = document.getElementById("cwm-size-tier-chip");
           if (tierChip) {
             const tier = computeSizeTier(s.profile.intimacy);
-            tierChip.textContent = `Tier: ${tier.toUpperCase()}`;
+            tierChip.textContent = `Stufe: ${tier.toUpperCase()}`;
             tierChip.className = `cwm-chip ${tier === "extreme" ? "cwm-chip-limit" : (tier === "large" ? "cwm-chip-stage" : "")}`;
           }
         }

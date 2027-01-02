@@ -48,6 +48,10 @@
     }
     const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
+    const tc = Number(m.meta.turnCounter) || 0;
+    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn"]) {
+      if (!Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
+    }
     m.version = VERSION;
     oc.thread.customData.cwm7 = m;
     return m;
@@ -81,7 +85,7 @@
     }
   }
 
-  function saveState(state, markManualDirty = false, manualClothingEdit = false) {
+  function saveState(state, markManualDirty = false, manualClothingEdit = false, syncRem = true) {
     if (RUNTIME.saveTimer) {
       clearTimeout(RUNTIME.saveTimer);
       RUNTIME.saveTimer = null;
@@ -102,15 +106,15 @@
       if (state.snapshots.length > MAX_SNAPSHOTS) state.snapshots = state.snapshots.slice(-MAX_SNAPSHOTS);
       oc.thread.customData.cwm7 = state;
     }
-    syncReminder(state);
+    if (syncRem) syncReminder(state);
   }
 
-  function debouncedSaveState(markManualDirty = false) {
+  function debouncedSaveState(markManualDirty = false, syncRem = true) {
     if (markManualDirty) RUNTIME.pendingManualDirty = true;
     if (RUNTIME.saveTimer) clearTimeout(RUNTIME.saveTimer);
     RUNTIME.saveTimer = setTimeout(() => {
       RUNTIME.saveTimer = null;
-      saveState(getState(), RUNTIME.pendingManualDirty, false);
+      saveState(getState(), RUNTIME.pendingManualDirty, false, syncRem);
     }, 180);
   }
 

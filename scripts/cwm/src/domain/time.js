@@ -93,8 +93,9 @@
       f.mood.primary = derivePrimaryMood(state);
     }
 
-    const sameRoom = state.world.locations.user.location &&
-      state.world.locations.user.location.toLowerCase() === state.world.locations.character.location.toLowerCase();
+    const uLocStr = String(state.world.locations.user.location || "").trim().toLowerCase();
+    const cLocStr = String(state.world.locations.character.location || "").trim().toLowerCase();
+    const sameRoom = !!(uLocStr && cLocStr && uLocStr !== "unknown" && cLocStr !== "unknown" && uLocStr === cLocStr);
 
     if (isOvernightJump) {
       f.phys.energy = Math.max(f.phys.energy, 85);
@@ -111,10 +112,12 @@
     } else {
       const h = Number(state.world.time.hour) || 12;
       const lateMult = (h >= 22 || h < 5) ? 1.7 : 1.0;
-      const cappedHours = Math.min(hours, 6);
+      const cappedHours = m >= 240 ? 3 : Math.min(hours, 6);
       applyFractionalStep(state, "fatigue", f.phys, "fatigue", cappedHours * 4.5 * lateMult);
       applyFractionalStep(state, "energy", f.phys, "energy", -cappedHours * 3.8 * lateMult);
-      applyFractionalStep(state, "battery", f.agenda, "socialBattery", cappedHours * (sameRoom ? -6 : 22));
+      if (uLocStr && cLocStr && uLocStr !== "unknown" && cLocStr !== "unknown") {
+        applyFractionalStep(state, "battery", f.agenda, "socialBattery", cappedHours * (sameRoom ? -6 : 22));
+      }
     }
   }
 

@@ -1,16 +1,19 @@
 /**
- * Perchance Character & World Manager 7.13.0 (Current-Reality Anchor & Plan Expiry)
- * - Expires stale Goal (6 turns), Doing (6 turns), and Open threads (8 turns) in buildReminder()
- * - Clears stale sceneFocus automatically when character location changes
- * - Embeds exact current location + worn outfit right inside the final recency anchor line
- * - Reminds analyzer to resolve completed goals/threads when characters have already arrived
- * - Keeps all v7.12.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.14.0 (P0 + P1 Audit Fixes)
+ * - P0: Fixed removeLayerItems underwear allure shock; added full meta.*Turn lifecycle & migration
+ * - P1: Strict thread-first getCharField; updated Leak-Guard regex; centralized isGermanActive();
+ *   cleanup of stale [Off-screen event:]/[System Outfit/Underwear Update:] messages;
+ *   in-flight analyzer cancel check on delete/reroll; layer in clothingUpdates schema;
+ *   Focus p:2 priority, session expiry, Intimacy trigger guard, no global oc.character write fallback;
+ *   stale outfit.name allure fix & damped negative spiral; Unknown excluded from sameRoom;
+ *   guarded runBootstrapCore overwrites; deferred reminderMessage sync while typing
+ * - Keeps all v7.13.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.13.0";
+  const VERSION = "7.14.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -116,6 +119,11 @@
       language: "auto",
       openingSynced: false,
       turnCounter: 0,
+      goalTurn: 0,
+      activityTurn: 0,
+      threadsTurn: 0,
+      sceneFocusTurn: 0,
+      sessionTurn: 0,
       lastMsgSig: "",
       lastSummaryTurn: 0,
       originalReminder: "",
@@ -310,8 +318,8 @@
   // === core/perchance.js ===
   function getCharField(key) {
     if (typeof oc === "undefined") return "";
-    const candidates = [oc.character?.[key], oc.thread?.character?.[key]];
-    let best = "";
+    // Strict precedence: thread override wins if non-empty, otherwise global oc.character
+    const candidates = [oc.thread?.character?.[key], oc.character?.[key]];
     for (const c of candidates) {
       if (c === undefined || c === null) continue;
       let str = "";
@@ -319,9 +327,17 @@
       else if (Array.isArray(c)) {
         str = c.map((m) => (typeof m === "string" ? m : (m?.content ? `[${String(m.author || "ai").toUpperCase()}]: ${m.content}` : ""))).filter(Boolean).join("\n").trim();
       } else if (isObj(c)) str = JSON.stringify(c);
-      if (str.length > best.length) best = str;
+      if (str) return str;
     }
-    return best;
+    return "";
+  }
+
+  function isGermanActive(state = null) {
+    const langPref = state?.meta?.language || "auto";
+    if (langPref === "de") return true;
+    if (langPref === "en") return false;
+    const sample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
+    return /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(sample);
   }
 
   function getUserDescText() {
@@ -357,7 +373,7 @@
   function stripLeakedReminderText(rawTxt) {
     if (typeof rawTxt !== "string") return rawTxt;
     let txt = rawTxt.replace(/<!--\s*CWM_START\s*-->[\s\S]*?(?:<!--\s*CWM_END\s*-->|$)/gi, "").trim();
-    const leakRx = /(?:^|\n|\s{2,})(?:\[INTERNAL DIRECTOR NOTES[^\]]*\]|\[Now:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}[^\]]*\]|CURRENT OUTFIT\s*\(ground truth[^)]*\):)/i;
+    const leakRx = /(?:^|\n|\s{2,})(?:\[INTERNAL DIRECTOR NOTES[^\]]*\]|\[Now:\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}[^\]]*\]|Outfit\s*\(current truth\):|CURRENT OUTFIT\s*\(ground truth[^)]*\):)/i;
     const m = txt.match(leakRx);
     if (m && typeof m.index === "number") {
       if (m.index >= 15) {
@@ -426,17 +442,22 @@
     } catch (_) {}
   }
 
+  function removeHiddenFromUserByPrefix(prefix) {
+    try {
+      if (!prefix || typeof oc === "undefined" || !oc.thread || !Array.isArray(oc.thread.messages)) return;
+      for (let i = oc.thread.messages.length - 1; i >= 0; i--) {
+        const msg = oc.thread.messages[i];
+        if (msg?.author === "system" && Array.isArray(msg.hiddenFrom) && msg.hiddenFrom.includes("user") && String(msg.content || "").startsWith(prefix)) {
+          oc.thread.messages.splice(i, 1);
+        }
+      }
+    } catch (_) {}
+  }
+
   function postHiddenFromUser(content, replacePrefix = "") {
     try {
       if (typeof oc === "undefined" || !oc.thread || !Array.isArray(oc.thread.messages)) return;
-      if (replacePrefix) {
-        for (let i = oc.thread.messages.length - 1; i >= 0; i--) {
-          const msg = oc.thread.messages[i];
-          if (msg?.author === "system" && Array.isArray(msg.hiddenFrom) && msg.hiddenFrom.includes("user") && String(msg.content || "").startsWith(replacePrefix)) {
-            oc.thread.messages.splice(i, 1);
-          }
-        }
-      }
+      if (replacePrefix) removeHiddenFromUserByPrefix(replacePrefix);
       oc.thread.messages.push({ author: "system", content: String(content), hiddenFrom: ["user"], expectsReply: false });
     } catch (_) {}
   }
@@ -527,6 +548,10 @@
     }
     const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
+    const tc = Number(m.meta.turnCounter) || 0;
+    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn"]) {
+      if (!Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
+    }
     m.version = VERSION;
     oc.thread.customData.cwm7 = m;
     return m;
@@ -560,7 +585,7 @@
     }
   }
 
-  function saveState(state, markManualDirty = false, manualClothingEdit = false) {
+  function saveState(state, markManualDirty = false, manualClothingEdit = false, syncRem = true) {
     if (RUNTIME.saveTimer) {
       clearTimeout(RUNTIME.saveTimer);
       RUNTIME.saveTimer = null;
@@ -581,15 +606,15 @@
       if (state.snapshots.length > MAX_SNAPSHOTS) state.snapshots = state.snapshots.slice(-MAX_SNAPSHOTS);
       oc.thread.customData.cwm7 = state;
     }
-    syncReminder(state);
+    if (syncRem) syncReminder(state);
   }
 
-  function debouncedSaveState(markManualDirty = false) {
+  function debouncedSaveState(markManualDirty = false, syncRem = true) {
     if (markManualDirty) RUNTIME.pendingManualDirty = true;
     if (RUNTIME.saveTimer) clearTimeout(RUNTIME.saveTimer);
     RUNTIME.saveTimer = setTimeout(() => {
       RUNTIME.saveTimer = null;
-      saveState(getState(), RUNTIME.pendingManualDirty, false);
+      saveState(getState(), RUNTIME.pendingManualDirty, false, syncRem);
     }, 180);
   }
 
@@ -1098,7 +1123,10 @@
     const allure = inferOutfitAllure(wd, outer);
     state.clothing.outfit = { name: wd.name, intent: wd.intent || "", intendedFor: wd.intendedFor || "Everyday", allure };
     state.clothing.items = [...outer, ...keptUw];
-    if (isSwim) state.clothing.activeUnderwearName = "None (Swimwear)";
+    if (isSwim) {
+      state.clothing.activeUnderwearName = "None (Swimwear)";
+      removeHiddenFromUserByPrefix("[System Underwear Update:");
+    }
     applyOutfitChangeImpact(state, prevAllure, allure, prevOuter.length > 0, outer.length > 0);
     if (announce) {
       const tag = formatOutfitTag(state.clothing.outfit, outer);
@@ -1125,7 +1153,7 @@
 
   function removeLayerItems(state, mode) {
     const prevOuter = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
-    const prevAllure = prevOuter.length ? inferOutfitAllure(state.clothing.outfit, prevOuter) : "revealing";
+    const prevAllure = prevOuter.length ? inferOutfitAllure({ name: "" }, prevOuter) : "revealing";
     let changed = 0;
     for (const item of state.clothing.items) {
       if (item.status !== "worn") continue;
@@ -1137,11 +1165,21 @@
     }
     if (changed > 0) {
       const remOuter = state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i));
+      const newAllure = remOuter.length ? inferOutfitAllure({ name: "" }, remOuter) : "revealing";
       if (mode === "all" || remOuter.length === 0) {
         state.clothing.outfit.name = "Unclothed";
         state.clothing.outfit.allure = "revealing";
+        removeHiddenFromUserByPrefix("[System Outfit Update:");
+      } else if (mode === "outer") {
+        state.clothing.outfit.allure = newAllure;
+        removeHiddenFromUserByPrefix("[System Outfit Update:");
       }
-      applyOutfitChangeImpact(state, prevAllure, "revealing", prevOuter.length > 0, remOuter.length > 0);
+      if (mode === "all" || mode === "underwear") {
+        removeHiddenFromUserByPrefix("[System Underwear Update:");
+      }
+      if (mode !== "underwear" || remOuter.length === 0) {
+        applyOutfitChangeImpact(state, prevAllure, newAllure, prevOuter.length > 0, remOuter.length > 0);
+      }
       addEvent(state, `Undressed (${mode}: ${changed} item${changed > 1 ? "s" : ""} removed).`);
     }
     return changed;
@@ -1259,8 +1297,9 @@
       f.mood.primary = derivePrimaryMood(state);
     }
 
-    const sameRoom = state.world.locations.user.location &&
-      state.world.locations.user.location.toLowerCase() === state.world.locations.character.location.toLowerCase();
+    const uLocStr = String(state.world.locations.user.location || "").trim().toLowerCase();
+    const cLocStr = String(state.world.locations.character.location || "").trim().toLowerCase();
+    const sameRoom = !!(uLocStr && cLocStr && uLocStr !== "unknown" && cLocStr !== "unknown" && uLocStr === cLocStr);
 
     if (isOvernightJump) {
       f.phys.energy = Math.max(f.phys.energy, 85);
@@ -1277,10 +1316,12 @@
     } else {
       const h = Number(state.world.time.hour) || 12;
       const lateMult = (h >= 22 || h < 5) ? 1.7 : 1.0;
-      const cappedHours = Math.min(hours, 6);
+      const cappedHours = m >= 240 ? 3 : Math.min(hours, 6);
       applyFractionalStep(state, "fatigue", f.phys, "fatigue", cappedHours * 4.5 * lateMult);
       applyFractionalStep(state, "energy", f.phys, "energy", -cappedHours * 3.8 * lateMult);
-      applyFractionalStep(state, "battery", f.agenda, "socialBattery", cappedHours * (sameRoom ? -6 : 22));
+      if (uLocStr && cLocStr && uLocStr !== "unknown" && cLocStr !== "unknown") {
+        applyFractionalStep(state, "battery", f.agenda, "socialBattery", cappedHours * (sameRoom ? -6 : 22));
+      }
     }
   }
 
@@ -1741,10 +1782,8 @@
     const f = state.fast, s = state.slow, w = state.world, r = s.relationship, pi = state.profile.intimacy;
     const chName = getCharName(), uName = getUserName(state);
 
-    const nonSysAll = getNonSystemMessages();
-    const recentSample = nonSysAll.slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
     const langPref = state.meta?.language || "auto";
-    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useGerman = isGermanActive(state);
     const useEnglish = langPref === "en";
 
     const headerLine = `[INTERNAL DIRECTOR NOTES — silent; NEVER repeat or quote]`;
@@ -1835,7 +1874,8 @@
       blocks.push({ p: 1, t: `Anti-repeat: Do NOT reuse earlier phrasing or repeat the previous action; advance the scene with a fresh beat.` });
     }
     // Raise intimacy trigger threshold so normal chat is never primed with kinks/size/lust
-    const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 || outer.length === 0 ||
+    const intRel = f.intimacy.arousal >= 35 || f.intimacy.desire >= 40 ||
+      (outer.length === 0 && (f.intimacy.arousal >= 10 || f.intimacy.desire >= 15 || r.physicalAttraction >= 25)) ||
       ((f.taboo.innerConflict >= 32 || f.taboo.guilt >= 28) && (f.intimacy.arousal >= 20 || f.intimacy.desire >= 25));
 
     if (clothRel && (state.clothing.wardrobe.length > 0 || state.clothing.styleProfile)) {
@@ -1880,6 +1920,7 @@
     const goalFresh = f.agenda.currentGoal && ((curT - (Number(state.meta?.goalTurn) || 0)) <= 6);
     const actFresh = activeActs.length && ((curT - (Number(state.meta?.activityTurn) || 0)) <= 6);
     const threadsFresh = f.openThreads.length && ((curT - (Number(state.meta?.threadsTurn) || 0)) <= 8);
+    const sessionFresh = hasSession && ((curT - (Number(state.meta?.sessionTurn) || 0)) <= 10);
     const due = getDueScheduleItem(state);
     const planParts = [];
     if (goalFresh) planParts.push(`Goal: ${f.agenda.currentGoal}`);
@@ -1888,7 +1929,7 @@
     if (threadsFresh) planParts.push(`Open: ${f.openThreads.join("; ")}`);
     if (planParts.length) blocks.push({ p: 2, t: planParts.join(" | ") + "." });
 
-    if (hasSession) {
+    if (sessionFresh) {
       const sp = [`Session (${ses.type}, ${ses.phase}${ses.round > 0 ? `, r${ses.round}` : ""}): ${ses.title}`];
       if (ses.turn) sp.push(`Turn: ${ses.turn === "user" ? uName : (ses.turn === "character" ? chName : "both")}`);
       if (ses.rules) sp.push(`Rules: ${ses.rules}`);
@@ -1924,14 +1965,15 @@
       blocks.push({ p: 2, t: `Recall: ${recalled.map((m) => m.text).join(" | ")}.` });
     }
 
+    const focusAge = curT - (Number(state.meta?.sceneFocusTurn) || 0);
+    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 2, t: `Focus (current): ${f.sceneFocus}` });
+
     const growth = [...s.traits.slice(-2), ...s.habits.slice(-2), ...s.learnedPrefs.slice(-2)];
     if (growth.length) blocks.push({ p: 3, t: `Growth: ${growth.join("; ")}.` });
     if (s.milestones.length) blocks.push({ p: 3, t: `Key memory: ${s.milestones[s.milestones.length - 1]}.` });
-    const focusAge = (Number(state.meta?.turnCounter) || 0) - (Number(state.meta?.sceneFocusTurn) || 0);
-    if (f.sceneFocus && focusAge <= 4) blocks.push({ p: 3, t: `Focus (current): ${f.sceneFocus}` });
     if (state.memory.summary) blocks.push({ p: 3, t: `Past recap (already happened — do NOT replay): ${state.memory.summary}` });
 
-    const nowOutfitBrief = outer.length ? outer.slice(0, 3).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
+    const nowOutfitBrief = outer.length ? outer.slice(0, 6).join(", ") : (useGerman ? "unbekleidet" : "unclothed");
     const closingLine = useGerman
       ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish
@@ -1952,10 +1994,9 @@
   }
 
   function syncReminder(state) {
-    if (typeof oc === "undefined") return;
-    // Perchance docs: oc.character.reminderMessage affects ALL threads; prefer thread-specific override!
-    const target = oc.thread?.character || oc.character;
-    if (!target) return;
+    if (typeof oc === "undefined" || !oc.thread?.character) return;
+    // Perchance docs: NEVER write global oc.character.reminderMessage (affects ALL threads).
+    const target = oc.thread.character;
 
     const remBlock = buildReminder(state);
     const cur = String(target.reminderMessage || oc.character?.reminderMessage || "");
@@ -2272,22 +2313,24 @@
     else if (facts.trustEvent === "slight_loss") { r.trust = applyDampedDelta(r.trust, -4); r.affection = applyDampedDelta(r.affection, -2); r.resentment = applyDampedDelta(r.resentment, 3); }
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
-    // Cross-stat psychodynamic coupling so all mood metrics breathe together organically
-    const hasTensionEvent = !!(facts.intimacyLevel || facts.tabooMoment || facts.hesitation || facts.conflictShift === "escalated");
+    // Cross-stat psychodynamic coupling only on active turn triggers (prevents un-damped negative spirals)
+    const hasIntimacyEvt = !!(facts.intimacyLevel && facts.intimacyLevel !== "none");
+    const hasTensionEvent = !!(hasIntimacyEvt || (facts.tabooMoment && facts.tabooMoment !== "none") || facts.hesitation || facts.conflictShift === "escalated");
+    const hasActiveTrigger = !!(facts.tone || facts.conflictShift || facts.effort || hasIntimacyEvt || facts.hesitation);
     if (hasTensionEvent && (f.taboo.innerConflict >= 55 || f.taboo.guilt >= 45)) {
       f.phys.tension = applyDampedDelta(f.phys.tension, 2);
       f.mood.stress = applyDampedDelta(f.mood.stress, 1);
       if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
     }
-    if (f.phys.fatigue >= 65 || f.phys.energy <= 30) {
-      f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
-      f.mood.frustration = applyDampedDelta(f.mood.frustration, 2);
-      if (f.intimacy.arousal > 10) f.intimacy.arousal = clamp(f.intimacy.arousal - 4);
+    if (hasActiveTrigger && (f.phys.fatigue >= 65 || f.phys.energy <= 30) && facts.tone !== "relaxed" && facts.tone !== "warm") {
+      f.mood.valence = applyDampedDelta(f.mood.valence, -1, -100, 100);
+      f.mood.frustration = applyDampedDelta(f.mood.frustration, 1);
+      if (f.intimacy.arousal > 10) f.intimacy.arousal = clamp(f.intimacy.arousal - 3);
     }
-    if (f.mood.stress >= 55) {
-      f.phys.tension = applyDampedDelta(f.phys.tension, 3);
-      f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 2);
-      if (f.intimacy.desire > 10) f.intimacy.desire = clamp(f.intimacy.desire - 3);
+    if (hasActiveTrigger && f.mood.stress >= 60 && facts.tone !== "relaxed" && facts.tone !== "warm") {
+      f.phys.tension = applyDampedDelta(f.phys.tension, 2);
+      f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 1);
+      if (f.intimacy.desire > 10) f.intimacy.desire = clamp(f.intimacy.desire - 2);
     }
     if (f.mood.valence >= 30 && facts.conflictShift !== "escalated" && f.taboo.innerConflict < 30) {
       f.mood.stress = applyDampedDelta(f.mood.stress, -2);
@@ -2397,7 +2440,7 @@
         state.clothing.outfit.allure = "revealing";
         applyOutfitChangeImpact(state, preItemsAllure, "revealing", preItemsOuter.length > 0, false);
       } else {
-        const postItemsAllure = inferOutfitAllure({ name: state.clothing.outfit.name }, postItemsOuter);
+        const postItemsAllure = inferOutfitAllure({ name: "" }, postItemsOuter);
         state.clothing.outfit.allure = postItemsAllure;
         applyOutfitChangeImpact(state, preItemsAllure, postItemsAllure, preItemsOuter.length > 0, true);
       }
@@ -2407,7 +2450,8 @@
     if (typeof facts.goalUpdate === "string") {
       const g = facts.goalUpdate.trim();
       if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) { f.agenda.currentGoal = ""; if (state.meta) state.meta.goalTurn = -99; }
-      else if (g && g !== "keep") { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
+      else if (g === "keep") { if (f.agenda.currentGoal && state.meta) state.meta.goalTurn = curTurn; }
+      else if (g) { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
     }
 
     if (Array.isArray(facts.scheduleUpdates)) {
@@ -2447,7 +2491,9 @@
       if (se.end === true || se.type === "none") {
         if (f.session.title) addEvent(state, `Session ended: ${f.session.title}.`, "high");
         f.session = deepClone(SCHEMA_DEFAULTS.fast.session);
+        if (state.meta) state.meta.sessionTurn = -99;
       } else {
+        if (state.meta) state.meta.sessionTurn = curTurn;
         if (SESSION_TYPES.includes(se.type)) f.session.type = se.type;
         if (typeof se.title === "string" && se.title.trim()) f.session.title = se.title.trim().slice(0, 70);
         if (SESSION_PHASES.includes(se.phase)) f.session.phase = se.phase;
@@ -2543,9 +2589,7 @@
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
     const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
-    const langPref = state.meta?.language || "auto";
-    const recentSample = getNonSystemMessages().slice(-4).map((m) => String(m.content || "").slice(0, 200)).join(" ");
-    const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentSample));
+    const useGerman = isGermanActive(state);
     try {
       const res = await oc.generateText({
         instruction: `Summarize the story progression in ONE concise paragraph (under 70 words, plain ${useGerman ? "German" : "English"}, factual, past tense). Prioritize key plot/relationship shifts. Merge with previous recap.\nPrevious: ${state.memory.summary || "(none)"}\nEvents:\n${sourceEvents.map((e) => `- ${e.text}`).join("\n")}`
@@ -2566,9 +2610,10 @@
     const isDeepNight = Number.isFinite(hour) && hour >= 1 && hour < 6;
     if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || state.meta.turnCounter % 6 !== 0)) return;
     try {
+      const useGerman = isGermanActive(state);
       const npcStr = state.world.npcs.map((n) => `${n.name} (${n.relation}, at ${n.location}, ${n.status})`).join("; ");
       const sceneHint = state.fast.sceneFocus ? ` Current scene: ${state.fast.sceneFocus}.` : "";
-      const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}).${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
+      const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}) in ${useGerman ? "natural German" : "natural English"}.${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
       if (p?.event) {
         state.world.pendingNpcEvent = String(p.event).trim().slice(0, 160);
         if (p.npcName && p.newStatus) {
@@ -2634,7 +2679,11 @@
       if (startIdx < 0 || startIdx >= msgs.length) startIdx = Math.max(0, msgs.length - 2);
 
       const chName = getCharName(), uName = getUserName(state);
-      const fmt = (m) => `${m.author === "ai" ? chName : uName}: ${String(m.content || "").slice(0, 750)}`;
+      const fmt = (m) => {
+        const raw = String(m.content || "");
+        const trimmed = raw.length > 750 ? `${raw.slice(0, 250)}\n…\n${raw.slice(-500)}` : raw;
+        return `${m.author === "ai" ? chName : uName}: ${trimmed}`;
+      };
       const newMsgs = msgs.slice(startIdx).slice(-4);
       const ctxStart = Math.max(0, msgs.length - newMsgs.length - 2);
       const ctxMsgs = msgs.slice(ctxStart, msgs.length - newMsgs.length);
@@ -2648,8 +2697,10 @@
         worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name),
         wardrobe: state.clothing.wardrobe.map((x) => `${x.name} ${formatOutfitTag(x, x.items)}`),
         underwear: state.clothing.underwearSets.map((x) => x.name),
+        npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location})`),
         hasSeenUser: !!state.profile.intimacy.hasSeenUser,
         goal: state.fast.agenda.currentGoal,
+        sceneFocus: state.fast.sceneFocus,
         schedule: state.fast.agenda.schedule.filter((s) => s.status === "pending").map((s) => `${s.time} ${s.title}`),
         activities: state.fast.activities.filter((a) => a.status === "active").map((a) => a.name),
         threads: state.fast.openThreads,
@@ -2672,7 +2723,7 @@ RULES:
   - Bulk strip: "undress":"outer"|"underwear"|"all".
   - Individual removal: "removeItems":["item1","item2"] using short names from worn.
   - Preset switch: "wearWardrobe" (exact name from wardrobe) or "wearUnderwear".
-  - Put on / wet / disheveled / new item: "clothingUpdates":[{"name":"","c":"","cut":"","mat":"","status":"worn|removed","condition":""}].
+  - Put on / wet / disheveled / new item: "clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}].
 - Set "sawUserIntimate":true ONLY if hasSeenUser is false and ${chName} sees/feels ${uName}'s intimate size for the first time in [NEW].
 
 State: ${JSON.stringify(ctx)}
@@ -2692,8 +2743,15 @@ Allowed keys (omit unchanged!):
         facts = retry.data;
       }
       if (!facts) { showToast("Analyzer JSON invalid after retry — skipped safely.", "error"); return; }
+      if (getLatestMsgSig() !== latestSig) {
+        addEvent(state, "Analyzer skipped stale result (thread changed in flight).", "low");
+        return;
+      }
 
-      if (isNewAiReply && state.world.pendingNpcEvent) state.world.pendingNpcEvent = "";
+      if (isNewAiReply && state.world.pendingNpcEvent) {
+        state.world.pendingNpcEvent = "";
+        removeHiddenFromUserByPrefix("[Off-screen event:");
+      }
       RUNTIME.preReplyHint = "";
 
       const prevSnap = state.snapshots.length ? state.snapshots[state.snapshots.length - 1].state : captureSnapshotPayload(state);
@@ -2765,9 +2823,8 @@ Allowed keys (omit unchanged!):
 
       const newTimeStr = formatTime(state.world.time);
       const tod = getTimeOfDay(state.world.time);
-      const langPref = state.meta?.language || "auto";
       const recentMsgs = getNonSystemMessages().slice(-4).map((m) => `${m.author}: ${String(m.content || "").slice(0, 220)}`).join("\n");
-      const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentMsgs));
+      const useGerman = isGermanActive(state);
       const langName = useGerman ? "natural German" : "natural English";
 
       let story = "";
@@ -2781,6 +2838,10 @@ Allowed keys (omit unchanged!):
           pendingPlans: (state.fast.agenda.schedule || []).filter((s) => s.status === "pending").slice(0, 2).map((s) => `${s.time} ${s.title}`),
           stage: state.slow.relationship.stage,
           mood: state.fast.mood.primary,
+          outfit: state.clothing.outfit.name,
+          worn: state.clothing.items.filter((i) => i.status === "worn" && !isUnderwearItem(i)).map((i) => i.name).slice(0, 6),
+          sceneFocus: state.fast.sceneFocus || "",
+          ...(state.fast.session?.type !== "none" && state.fast.session?.title ? { session: state.fast.session } : {}),
           lastLocations: { [uName]: state.world.locations.user.location, [chName]: state.world.locations.character.location }
         };
         const res = await oc.generateText({
@@ -2933,7 +2994,7 @@ Return JSON with these exact keys:
         const { raw, data: p } = await generateJson(bodyPrompt, true);
         if (p) {
           const vis = p.visualAppearance || p.appearance || "";
-          if (typeof vis === "string" && vis.trim() && !vis.includes("<")) {
+          if (typeof vis === "string" && vis.trim() && !vis.includes("<") && (overwrite || !state.profile.visualAppearance.trim())) {
             state.profile.visualAppearance = vis.trim().slice(0, 220);
           }
           if (typeof p.userVisualAppearance === "string" && p.userVisualAppearance.trim() && !p.userVisualAppearance.includes("<") && (overwrite || !state.profile.userVisualAppearance.trim())) {
@@ -2942,7 +3003,7 @@ Return JSON with these exact keys:
           const bSrc = isObj(p.body) ? p.body : (isObj(p.Body) ? p.Body : p);
           for (const [k] of BODY_TEXT_FIELDS) {
             const val = lookupAliasedField(bSrc, k) || lookupAliasedField(p, k);
-            if (val && !val.includes("<")) {
+            if (val && !val.includes("<") && (overwrite || !String(state.profile.body[k] || "").trim())) {
               state.profile.body[k] = val.slice(0, 70);
               bodyFilled++;
             }
@@ -2975,7 +3036,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       for (let attempt = 0; attempt < 2 && !styleOk; attempt++) {
         const { raw, data: p } = await generateJson(stylePrompt, true);
         if (p) {
-          if (typeof p.relationshipBaseline === "string" && p.relationshipBaseline.trim() && !p.relationshipBaseline.includes("<")) {
+          if (typeof p.relationshipBaseline === "string" && p.relationshipBaseline.trim() && !p.relationshipBaseline.includes("<") && (overwrite || !state.profile.relationshipBaseline.trim())) {
             state.profile.relationshipBaseline = p.relationshipBaseline.trim().slice(0, 220);
           }
           const fs = flattenStyleProfile(p.styleProfile);
@@ -3008,8 +3069,10 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
         state.clothing.dislikes = rawDis.length ? rawDis : extractDislikesFallback(initCleanText);
       }
 
-      addEvent(state, `Core bootstrapped (${bodyFilled} LLM + ${regexAdded} regex body fields, ${state.clothing.dislikes.length} dislikes).`);
-      saveState(state, true);
+      if (bodyOk || styleOk) {
+        addEvent(state, `Core bootstrapped (${bodyFilled} LLM + ${regexAdded} regex body fields, ${state.clothing.dislikes.length} dislikes).`);
+        saveState(state, true);
+      }
       if (showMsg) showToast(bodyOk ? `Body & Style ready (${bodyFilled + regexAdded} fields).` : "Body extraction incomplete (see Debug).", bodyOk ? "success" : "error");
     } finally {
       RUNTIME.isBootstrapping = false;
@@ -3086,12 +3149,12 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
             state.clothing.wardrobe.push({ id: uid("wd"), name: nm, intendedFor: cat, allure, intent: "", items: deepClone(parsed) });
           }
         }
-        if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); }
+        if (Array.isArray(p.openThreads)) { state.fast.openThreads = []; p.openThreads.slice(0, MAX_OPEN_THREADS).forEach((t) => addUniqueCapped(state.fast.openThreads, t, MAX_OPEN_THREADS)); state.meta.threadsTurn = Number(state.meta.turnCounter) || 0; }
         if (Array.isArray(p.schedule) && !state.fast.agenda.schedule.length) {
           state.fast.agenda.schedule = p.schedule.filter((s) => s?.title).slice(0, 5).map((s) => ({ id: uid("sch"), time: String(s.time || "").slice(0, 10), title: String(s.title).slice(0, 80), status: "pending" }));
         }
         if (Array.isArray(p.npcs) && p.npcs.length) state.world.npcs = p.npcs.filter((n) => n?.name).slice(0, 6).map((n) => ({ id: uid("npc"), name: String(n.name).slice(0, 50), relation: String(n.relation || "").slice(0, 40), location: String(n.location || "Off-screen").slice(0, 50), status: String(n.status || "").slice(0, 60) }));
-        if (p.sceneFocus) state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160);
+        if (p.sceneFocus) { state.fast.sceneFocus = String(p.sceneFocus).slice(0, 160); state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0; }
         state.meta.openingSynced = true;
         pushSnapshot(state, getLatestMsgSig(), getNonSystemMessages().length);
         saveState(state, false);
@@ -4889,22 +4952,27 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
         const key = e.target.dataset.csv;
         const max = key === "fast.openThreads" ? MAX_OPEN_THREADS : (key === "fast.session.history" ? MAX_SESSION_HISTORY : (key === "fast.phys.bodyCondition" ? 4 : ((key === "world.places" || key === "clothing.dislikes") ? 15 : MAX_SLOW_LIST)));
         setPath(s, key, String(e.target.value || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, max));
-        debouncedSaveState(key !== "clothing.dislikes"); refreshLivePreviews(s); return;
+        if (key === "fast.openThreads" && s.meta) s.meta.threadsTurn = Number(s.meta.turnCounter) || 0;
+        debouncedSaveState(key !== "clothing.dislikes", e.type === "change"); refreshLivePreviews(s); return;
       }
       if (e.target.dataset.set) {
-        const val = e.target.dataset.num ? clamp(e.target.value, e.target.min ? Number(e.target.min) : 0, 100) : e.target.value;
+        const maxAttr = e.target.getAttribute("max");
+        const maxNum = maxAttr !== null && maxAttr !== "" ? Number(maxAttr) : (e.target.dataset.set === "fast.session.round" ? 9999 : 100);
+        const val = e.target.dataset.num ? clamp(e.target.value, e.target.min ? Number(e.target.min) : 0, maxNum) : e.target.value;
         setPath(s, e.target.dataset.set, val);
+        if (e.target.dataset.set === "fast.agenda.currentGoal" && s.meta) s.meta.goalTurn = val ? (Number(s.meta.turnCounter) || 0) : -99;
+        if (e.target.dataset.set === "fast.sceneFocus" && s.meta) s.meta.sceneFocusTurn = val ? (Number(s.meta.turnCounter) || 0) : -99;
         if (e.target.type === "range") {
           const badge = e.target.previousElementSibling?.querySelector(".cwm-chip");
           if (badge) badge.textContent = String(val);
         }
-        debouncedSaveState(true);
+        debouncedSaveState(true, e.type === "change" || e.target.type === "range");
         refreshLivePreviews(s);
         if (e.target.dataset.set.startsWith("profile.intimacy.")) {
           const tierChip = document.getElementById("cwm-size-tier-chip");
           if (tierChip) {
             const tier = computeSizeTier(s.profile.intimacy);
-            tierChip.textContent = `Tier: ${tier.toUpperCase()}`;
+            tierChip.textContent = `Stufe: ${tier.toUpperCase()}`;
             tierChip.className = `cwm-chip ${tier === "extreme" ? "cwm-chip-limit" : (tier === "large" ? "cwm-chip-stage" : "")}`;
           }
         }

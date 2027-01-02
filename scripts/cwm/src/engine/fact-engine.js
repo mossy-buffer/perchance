@@ -301,22 +301,24 @@
     else if (facts.trustEvent === "slight_loss") { r.trust = applyDampedDelta(r.trust, -4); r.affection = applyDampedDelta(r.affection, -2); r.resentment = applyDampedDelta(r.resentment, 3); }
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
-    // Cross-stat psychodynamic coupling so all mood metrics breathe together organically
-    const hasTensionEvent = !!(facts.intimacyLevel || facts.tabooMoment || facts.hesitation || facts.conflictShift === "escalated");
+    // Cross-stat psychodynamic coupling only on active turn triggers (prevents un-damped negative spirals)
+    const hasIntimacyEvt = !!(facts.intimacyLevel && facts.intimacyLevel !== "none");
+    const hasTensionEvent = !!(hasIntimacyEvt || (facts.tabooMoment && facts.tabooMoment !== "none") || facts.hesitation || facts.conflictShift === "escalated");
+    const hasActiveTrigger = !!(facts.tone || facts.conflictShift || facts.effort || hasIntimacyEvt || facts.hesitation);
     if (hasTensionEvent && (f.taboo.innerConflict >= 55 || f.taboo.guilt >= 45)) {
       f.phys.tension = applyDampedDelta(f.phys.tension, 2);
       f.mood.stress = applyDampedDelta(f.mood.stress, 1);
       if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
     }
-    if (f.phys.fatigue >= 65 || f.phys.energy <= 30) {
-      f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
-      f.mood.frustration = applyDampedDelta(f.mood.frustration, 2);
-      if (f.intimacy.arousal > 10) f.intimacy.arousal = clamp(f.intimacy.arousal - 4);
+    if (hasActiveTrigger && (f.phys.fatigue >= 65 || f.phys.energy <= 30) && facts.tone !== "relaxed" && facts.tone !== "warm") {
+      f.mood.valence = applyDampedDelta(f.mood.valence, -1, -100, 100);
+      f.mood.frustration = applyDampedDelta(f.mood.frustration, 1);
+      if (f.intimacy.arousal > 10) f.intimacy.arousal = clamp(f.intimacy.arousal - 3);
     }
-    if (f.mood.stress >= 55) {
-      f.phys.tension = applyDampedDelta(f.phys.tension, 3);
-      f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 2);
-      if (f.intimacy.desire > 10) f.intimacy.desire = clamp(f.intimacy.desire - 3);
+    if (hasActiveTrigger && f.mood.stress >= 60 && facts.tone !== "relaxed" && facts.tone !== "warm") {
+      f.phys.tension = applyDampedDelta(f.phys.tension, 2);
+      f.phys.fatigue = applyDampedDelta(f.phys.fatigue, 1);
+      if (f.intimacy.desire > 10) f.intimacy.desire = clamp(f.intimacy.desire - 2);
     }
     if (f.mood.valence >= 30 && facts.conflictShift !== "escalated" && f.taboo.innerConflict < 30) {
       f.mood.stress = applyDampedDelta(f.mood.stress, -2);
@@ -426,7 +428,7 @@
         state.clothing.outfit.allure = "revealing";
         applyOutfitChangeImpact(state, preItemsAllure, "revealing", preItemsOuter.length > 0, false);
       } else {
-        const postItemsAllure = inferOutfitAllure({ name: state.clothing.outfit.name }, postItemsOuter);
+        const postItemsAllure = inferOutfitAllure({ name: "" }, postItemsOuter);
         state.clothing.outfit.allure = postItemsAllure;
         applyOutfitChangeImpact(state, preItemsAllure, postItemsAllure, preItemsOuter.length > 0, true);
       }
@@ -436,7 +438,8 @@
     if (typeof facts.goalUpdate === "string") {
       const g = facts.goalUpdate.trim();
       if (g === "clear" || /^(none|dropped|cancelled|-)$/i.test(g)) { f.agenda.currentGoal = ""; if (state.meta) state.meta.goalTurn = -99; }
-      else if (g && g !== "keep") { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
+      else if (g === "keep") { if (f.agenda.currentGoal && state.meta) state.meta.goalTurn = curTurn; }
+      else if (g) { f.agenda.currentGoal = g.slice(0, 120); if (state.meta) state.meta.goalTurn = curTurn; }
     }
 
     if (Array.isArray(facts.scheduleUpdates)) {
@@ -476,7 +479,9 @@
       if (se.end === true || se.type === "none") {
         if (f.session.title) addEvent(state, `Session ended: ${f.session.title}.`, "high");
         f.session = deepClone(SCHEMA_DEFAULTS.fast.session);
+        if (state.meta) state.meta.sessionTurn = -99;
       } else {
+        if (state.meta) state.meta.sessionTurn = curTurn;
         if (SESSION_TYPES.includes(se.type)) f.session.type = se.type;
         if (typeof se.title === "string" && se.title.trim()) f.session.title = se.title.trim().slice(0, 70);
         if (SESSION_PHASES.includes(se.phase)) f.session.phase = se.phase;
