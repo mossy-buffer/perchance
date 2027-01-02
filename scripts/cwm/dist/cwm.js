@@ -1,15 +1,15 @@
 /**
- * Perchance Character & World Manager 7.17.1 (Time-Skip State Sync & Recency Priority)
- * - runTimeSkip() now runs a focused state-sync JSON pass to update locations, proximity,
- *   outfit, NPCs & sceneFocus to the END of the transition story (fallback uses last sentence)
- * - closingLine prioritizes the latest chat message & direct questions over stale tracked room
- * - Keeps all v7.17.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.17.2 (Sleep Reset & NPC Relation Clarity)
+ * - applySceneShortcut("sleep") now clears stale openThreads, currentGoal, active activities,
+ *   session, pendingNpcEvent, proximity description, and resets NPC statuses to "awake"
+ * - Clarified NPC relation label in bootstrap/analyzer prompts (never label a parent "partner")
+ * - Keeps all v7.17.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.17.1";
+  const VERSION = "7.17.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -1476,6 +1476,26 @@
       f.taboo.guilt = Math.min(f.taboo.guilt, Math.max(baseGuilt, 12));
       f.taboo.inhibition = Math.max(f.taboo.inhibition, Math.round(baseInhib * 0.9));
       f.agenda.socialBattery = 90;
+      f.openThreads = [];
+      f.agenda.currentGoal = "";
+      if (Array.isArray(f.activities)) f.activities.forEach((a) => { if (a && a.status === "active") a.status = "completed"; });
+      if (f.session && f.session.type !== "none") f.session = deepClone(SCHEMA_DEFAULTS.fast.session);
+      if (state.world.pendingNpcEvent) {
+        state.world.pendingNpcEvent = "";
+        removeHiddenFromUserByPrefix("[Off-screen event:");
+      }
+      state.world.proximity.description = "";
+      if (Array.isArray(state.world.npcs)) {
+        state.world.npcs.forEach((n) => {
+          if (n) n.status = "awake";
+        });
+      }
+      if (state.meta) {
+        state.meta.threadsTurn = -99;
+        state.meta.goalTurn = -99;
+        state.meta.activityTurn = -99;
+        state.meta.sessionTurn = -99;
+      }
       state.meta.decayCarry = {};
       addEvent(state, `Slept until next morning (${formatTime(state.world.time)}).`);
       return `Next morning (${formatTime(state.world.time)}).`;
@@ -2867,7 +2887,7 @@ ${ctxMsgs.length ? `[CONTEXT — REFERENCE ONLY]\n${ctxMsgs.map(fmt).join("\n\n"
 ${newMsgs.map(fmt).join("\n\n")}
 
 Allowed keys (omit unchanged!):
-{"timeAdvanceMins":2,"tone":"warm|playful|relaxed|neutral|flustered|hesitant|conflicted|awkward|guarded|tired|tense|hurt|hostile|apologetic","userState":"happy|teasing|hurt|sad|angry|apologetic|flirty|pushy","conflictShift":"softened|escalated|resolved","hesitation":"mild|strong|pulled_back","effort":"moderate|high","intimacyLevel":"subtle|teasing|physical|intense","tabooMoment":"mild|strong","afterglow":true,"sawUserIntimate":true,"trustEvent":"slight_gain|big_gain|slight_loss|betrayal","bodyCondition":["wet|sweaty|flushed|messy hair|clear"],"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":""},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"pose":{"shot":"","orientation":"","cameraAngle":"","poseDescription":""},"undress":"outer|underwear|all","removeItems":[],"wearWardrobe":"","wearUnderwear":"","outfitName":"","clothingUpdates":[],"outfitReaction":{"outfit":"","reaction":"","note":""},"choices":[],"session":{"type":"","title":"","phase":"","turn":"","nextRound":true,"rules":"","addHistory":[],"note":"","end":false},"goalUpdate":"clear|new goal","scheduleUpdates":[],"activityUpdates":[],"threadsResolve":[],"threadsAdd":[],"npcUpdates":[{"name":"","relation":"","location":"","status":""}],"memoryCandidate":"","milestone":"","newTrait":"","newHabit":"","newPref":"","sceneFocus":""}`;
+{"timeAdvanceMins":2,"tone":"warm|playful|relaxed|neutral|flustered|hesitant|conflicted|awkward|guarded|tired|tense|hurt|hostile|apologetic","userState":"happy|teasing|hurt|sad|angry|apologetic|flirty|pushy","conflictShift":"softened|escalated|resolved","hesitation":"mild|strong|pulled_back","effort":"moderate|high","intimacyLevel":"subtle|teasing|physical|intense","tabooMoment":"mild|strong","afterglow":true,"sawUserIntimate":true,"trustEvent":"slight_gain|big_gain|slight_loss|betrayal","bodyCondition":["wet|sweaty|flushed|messy hair|clear"],"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":""},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"pose":{"shot":"","orientation":"","cameraAngle":"","poseDescription":""},"undress":"outer|underwear|all","removeItems":[],"wearWardrobe":"","wearUnderwear":"","outfitName":"","clothingUpdates":[],"outfitReaction":{"outfit":"","reaction":"","note":""},"choices":[],"session":{"type":"","title":"","phase":"","turn":"","nextRound":true,"rules":"","addHistory":[],"note":"","end":false},"goalUpdate":"clear|new goal","scheduleUpdates":[],"activityUpdates":[],"threadsResolve":[],"threadsAdd":[],"npcUpdates":[{"name":"","relation":"mother|father|family|friend","location":"","status":""}],"memoryCandidate":"","milestone":"","newTrait":"","newHabit":"","newPref":"","sceneFocus":""}`;
 
       let { raw: rawRes, data: facts } = await generateJson(prompt, false);
       if (!facts && rawRes) facts = extractJson(rawRes, true);
@@ -3278,7 +3298,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that in initial "physicalAttraction" (20-45) and slight "shyness", while keeping romantic "attraction" (5-15) and "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
-Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends).
+Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends). Set "relation" relative to ${getCharName()}/${u} (e.g. "mother", "father", "family", "friend" — never "partner" for a parent).
 Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}

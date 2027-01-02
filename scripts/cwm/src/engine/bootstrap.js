@@ -218,7 +218,7 @@ Return JSON: {"relationshipBaseline":"<sentence>","styleProfile":"<single plain 
       const uDescPart = uDesc ? `\nUser Description (${u}): ${uDesc.slice(0, 450)}\nFirst-impression chemistry: if ${u}'s description makes him noticeably attractive/athletic/charismatic/successful, reflect that in initial "physicalAttraction" (20-45) and slight "shyness", while keeping romantic "attraction" (5-15) and "trust" low for strangers.` : "";
       const { data: p } = await generateJson(`Output ONLY valid minified JSON. Extract opening scene from Description + Opening.
 For every outfit item, fill exact color ("c"), explicit cut/sleeve/neckline/length ("cut"), and fabric/fit ("mat").
-Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends).
+Include any other people mentioned in Opening or Description in "npcs" (e.g. parents, roommates, friends). Set "relation" relative to ${getCharName()}/${u} (e.g. "mother", "father", "family", "friend" — never "partner" for a parent).
 Name: ${getCharName()} (User: ${u})${uDescPart}
 Description: ${roleText.slice(0, 1200)}
 Opening: ${initMsgText || "(none)"}

@@ -38,11 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.17.1 (Time-Skip State Sync & Recency Priority)
- * - runTimeSkip() now runs a focused state-sync JSON pass to update locations, proximity,
- *   outfit, NPCs & sceneFocus to the END of the transition story (fallback uses last sentence)
- * - closingLine prioritizes the latest chat message & direct questions over stale tracked room
- * - Keeps all v7.17.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.17.2 (Sleep Reset & NPC Relation Clarity)
+ * - applySceneShortcut("sleep") now clears stale openThreads, currentGoal, active activities,
+ *   session, pendingNpcEvent, proximity description, and resets NPC statuses to "awake"
+ * - Clarified NPC relation label in bootstrap/analyzer prompts (never label a parent "partner")
+ * - Keeps all v7.17.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

@@ -177,6 +177,26 @@
       f.taboo.guilt = Math.min(f.taboo.guilt, Math.max(baseGuilt, 12));
       f.taboo.inhibition = Math.max(f.taboo.inhibition, Math.round(baseInhib * 0.9));
       f.agenda.socialBattery = 90;
+      f.openThreads = [];
+      f.agenda.currentGoal = "";
+      if (Array.isArray(f.activities)) f.activities.forEach((a) => { if (a && a.status === "active") a.status = "completed"; });
+      if (f.session && f.session.type !== "none") f.session = deepClone(SCHEMA_DEFAULTS.fast.session);
+      if (state.world.pendingNpcEvent) {
+        state.world.pendingNpcEvent = "";
+        removeHiddenFromUserByPrefix("[Off-screen event:");
+      }
+      state.world.proximity.description = "";
+      if (Array.isArray(state.world.npcs)) {
+        state.world.npcs.forEach((n) => {
+          if (n) n.status = "awake";
+        });
+      }
+      if (state.meta) {
+        state.meta.threadsTurn = -99;
+        state.meta.goalTurn = -99;
+        state.meta.activityTurn = -99;
+        state.meta.sessionTurn = -99;
+      }
       state.meta.decayCarry = {};
       addEvent(state, `Slept until next morning (${formatTime(state.world.time)}).`);
       return `Next morning (${formatTime(state.world.time)}).`;
