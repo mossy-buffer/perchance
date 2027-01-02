@@ -1,16 +1,15 @@
 /**
- * Perchance Character & World Manager 7.17.0 (P0/P1 Live-JSON Drift Fixes)
- * - Outfit micro-postprocess fallback in runBootstrapOpening() when outer items are missing
- * - Never-assume-naked guard in buildReminder() for unset Default Outfit (0 outer items)
- * - Reset stale proximity.description on position change inside same room (fact-engine.js)
- * - Analyzer trustEvent brake, memoryCandidate rule, conditional ctx.wardrobe, clothing fallback
- * - Keeps all v7.16.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.17.1 (Time-Skip State Sync & Recency Priority)
+ * - runTimeSkip() now runs a focused state-sync JSON pass to update locations, proximity,
+ *   outfit, NPCs & sceneFocus to the END of the transition story (fallback uses last sentence)
+ * - closingLine prioritizes the latest chat message & direct questions over stale tracked room
+ * - Keeps all v7.17.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.17.0";
+  const VERSION = "7.17.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -2089,10 +2088,10 @@
       ? outer.slice(0, 6).join(", ")
       : (isOutfitUnset ? (useGerman ? "Outfit laut Chat" : "outfit per chat") : (useGerman ? "unbekleidet" : "unclothed"));
     const closingLine = useGerman
-      ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
+      ? `WICHTIG: Reagiere ZUERST auf die allerletzte Nachricht im Chat und beantworte direkte Fragen sofort — nennt der Chat einen neuen Ort/eine neue Position, gilt dieser sofort (State: "${cLoc}", ${nowOutfitBrief}). Springe NICHT zu früheren Szenen zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish
-        ? `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
-        : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
+        ? `IMPORTANT: React FIRST to the very latest message in chat and answer direct questions immediately—if the latest message places you somewhere new, follow it (tracked: "${cLoc}", ${nowOutfitBrief}). Do NOT revert to earlier scenes! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: React FIRST to the very latest message in chat and answer direct questions immediately—if the latest message places you somewhere new, follow it (tracked: "${cLoc}", ${nowOutfitBrief}). Do NOT revert to earlier scenes! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
     const dropped = [];
@@ -3012,11 +3011,43 @@ Allowed keys (omit unchanged!):
       if (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) {
         oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
       }
-      state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
-      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
-      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
-      saveState(state, true);
-      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");
+      const sentences = story.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+      const endSentence = (sentences.length ? sentences[sentences.length - 1] : story).slice(0, 140);
+
+      // Sync locations, proximity, outfit, NPCs & focus to the END of the generated transition story
+      let synced = false;
+      if (typeof oc?.generateText === "function" && story.length > 20) {
+        RUNTIME.busyText = "Synchronisiere Stand nach Zeitsprung…";
+        render(false);
+        const syncCtx = {
+          time: newTimeStr,
+          places: state.world.places.slice(0, 10),
+          loc: state.world.locations,
+          privacy: state.world.privacy,
+          outfit: state.clothing.outfit.name,
+          worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name).slice(0, 8),
+          wardrobe: state.clothing.wardrobe.map((x) => x.name).slice(0, 10),
+          npcs: state.world.npcs.slice(0, 6).map((n) => `${n.name} (${n.location})`)
+        };
+        const { data: syncFacts } = await generateJson(`Output ONLY valid minified SPARSE JSON describing the state AT THE END of this transition story. OMIT unchanged keys.\nCurrent: ${JSON.stringify(syncCtx)}\nStory: ${story}\nKeys: {"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":"private|semi-private|public"},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"wearWardrobe":"","undress":"outer|underwear|all","removeItems":[],"clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}],"npcUpdates":[{"name":"","relation":"","location":"","status":""}],"threadsResolve":[],"goalUpdate":"clear|new goal","sceneFocus":"1 short sentence for the moment right at the end"}`, true);
+        if (syncFacts && typeof syncFacts === "object") {
+          const skipSync = { ...syncFacts };
+          delete skipSync.timeAdvanceMins;
+          applyFactsToState(state, skipSync);
+          synced = true;
+        }
+      }
+      if (!synced) {
+        if (skipMode === "sleep") state.world.proximity.description = "";
+        state.fast.sceneFocus = endSentence;
+        if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+      } else if (!state.fast.sceneFocus || (state.meta && (Number(state.meta.turnCounter) || 0) - (Number(state.meta.sceneFocusTurn) || 0) > 0)) {
+        state.fast.sceneFocus = endSentence;
+        if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+      }
+      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}${synced ? ", state synced" : ""}).`);
+      saveState(state, false);
+      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr${synced ? " (Stand synchronisiert)" : ""}.` : `Skipped to ${newTimeStr}.`, "success");
     } catch (e) {
       showToast("Zeitsprung-Fehler: " + (e?.message || "unbekannt"), "error");
     } finally {

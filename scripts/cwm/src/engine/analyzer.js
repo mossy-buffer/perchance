@@ -318,11 +318,43 @@ Allowed keys (omit unchanged!):
       if (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) {
         oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
       }
-      state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
-      if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
-      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
-      saveState(state, true);
-      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");
+      const sentences = story.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+      const endSentence = (sentences.length ? sentences[sentences.length - 1] : story).slice(0, 140);
+
+      // Sync locations, proximity, outfit, NPCs & focus to the END of the generated transition story
+      let synced = false;
+      if (typeof oc?.generateText === "function" && story.length > 20) {
+        RUNTIME.busyText = "Synchronisiere Stand nach Zeitsprung…";
+        render(false);
+        const syncCtx = {
+          time: newTimeStr,
+          places: state.world.places.slice(0, 10),
+          loc: state.world.locations,
+          privacy: state.world.privacy,
+          outfit: state.clothing.outfit.name,
+          worn: state.clothing.items.filter((i) => i.status === "worn").map((i) => i.name).slice(0, 8),
+          wardrobe: state.clothing.wardrobe.map((x) => x.name).slice(0, 10),
+          npcs: state.world.npcs.slice(0, 6).map((n) => `${n.name} (${n.location})`)
+        };
+        const { data: syncFacts } = await generateJson(`Output ONLY valid minified SPARSE JSON describing the state AT THE END of this transition story. OMIT unchanged keys.\nCurrent: ${JSON.stringify(syncCtx)}\nStory: ${story}\nKeys: {"locationChange":{"user":"","userPos":"","character":"","charPos":"","privacy":"private|semi-private|public"},"proximity":{"description":"","canSee":true,"canHear":true,"canTouch":false},"wearWardrobe":"","undress":"outer|underwear|all","removeItems":[],"clothingUpdates":[{"name":"","layer":"outer|underwear","c":"","cut":"","mat":"","status":"worn|removed","condition":""}],"npcUpdates":[{"name":"","relation":"","location":"","status":""}],"threadsResolve":[],"goalUpdate":"clear|new goal","sceneFocus":"1 short sentence for the moment right at the end"}`, true);
+        if (syncFacts && typeof syncFacts === "object") {
+          const skipSync = { ...syncFacts };
+          delete skipSync.timeAdvanceMins;
+          applyFactsToState(state, skipSync);
+          synced = true;
+        }
+      }
+      if (!synced) {
+        if (skipMode === "sleep") state.world.proximity.description = "";
+        state.fast.sceneFocus = endSentence;
+        if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+      } else if (!state.fast.sceneFocus || (state.meta && (Number(state.meta.turnCounter) || 0) - (Number(state.meta.sceneFocusTurn) || 0) > 0)) {
+        state.fast.sceneFocus = endSentence;
+        if (state.meta) state.meta.sceneFocusTurn = Number(state.meta.turnCounter) || 0;
+      }
+      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}${synced ? ", state synced" : ""}).`);
+      saveState(state, false);
+      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr${synced ? " (Stand synchronisiert)" : ""}.` : `Skipped to ${newTimeStr}.`, "success");
     } catch (e) {
       showToast("Zeitsprung-Fehler: " + (e?.message || "unbekannt"), "error");
     } finally {

@@ -38,12 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.17.0 (P0/P1 Live-JSON Drift Fixes)
- * - Outfit micro-postprocess fallback in runBootstrapOpening() when outer items are missing
- * - Never-assume-naked guard in buildReminder() for unset Default Outfit (0 outer items)
- * - Reset stale proximity.description on position change inside same room (fact-engine.js)
- * - Analyzer trustEvent brake, memoryCandidate rule, conditional ctx.wardrobe, clothing fallback
- * - Keeps all v7.16.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.17.1 (Time-Skip State Sync & Recency Priority)
+ * - runTimeSkip() now runs a focused state-sync JSON pass to update locations, proximity,
+ *   outfit, NPCs & sceneFocus to the END of the transition story (fallback uses last sentence)
+ * - closingLine prioritizes the latest chat message & direct questions over stale tracked room
+ * - Keeps all v7.17.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

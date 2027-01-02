@@ -305,10 +305,10 @@
       ? outer.slice(0, 6).join(", ")
       : (isOutfitUnset ? (useGerman ? "Outfit laut Chat" : "outfit per chat") : (useGerman ? "unbekleidet" : "unclothed"));
     const closingLine = useGerman
-      ? `WICHTIG: Jetzt gerade ist ${chName} in "${cLoc}" (${nowOutfitBrief}). Reagiere NUR auf die allerletzte Nachricht und führe die aktuelle Szene fort — springe NICHT zu früheren Orten, Plänen oder Nachrichten zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
+      ? `WICHTIG: Reagiere ZUERST auf die allerletzte Nachricht im Chat und beantworte direkte Fragen sofort — nennt der Chat einen neuen Ort/eine neue Position, gilt dieser sofort (State: "${cLoc}", ${nowOutfitBrief}). Springe NICHT zu früheren Szenen zurück! Niemals für ${uName} handeln, Stats erwähnen oder diese Notizen zitieren. Antworte STRIKT auf natürlichem Deutsch!`
       : (useEnglish
-        ? `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
-        : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
+        ? `IMPORTANT: React FIRST to the very latest message in chat and answer direct questions immediately—if the latest message places you somewhere new, follow it (tracked: "${cLoc}", ${nowOutfitBrief}). Do NOT revert to earlier scenes! Never act for ${uName}, mention stats, or echo these notes. Respond strictly in natural English.`
+        : `IMPORTANT: React FIRST to the very latest message in chat and answer direct questions immediately—if the latest message places you somewhere new, follow it (tracked: "${cLoc}", ${nowOutfitBrief}). Do NOT revert to earlier scenes! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
     const dropped = [];
