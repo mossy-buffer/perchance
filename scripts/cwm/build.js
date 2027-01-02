@@ -38,12 +38,10 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.16.1 (v7.16.0 Re-Audit Patch)
- * - Neighbor-salted msgSig(msg, prevMsg) + legacy v7.15.0 format migration compatibility
- * - Fixed slice(-0) bug in activities pruning when active.length >= 12
- * - Omitted empty () in Dynamic reminder line when relationshipBaseline is blank
- * - Cleaned up remaining nonSysCount msgSig() arguments
- * - Keeps all v7.16.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.2 (Single-Outfit Generator Placement & UX)
+ * - Moved custom single-outfit description generator directly to top of Outfits section
+ * - Preserved existing reaction/reactionNote on custom outfit name overwrite; German toasts
+ * - Keeps all v7.16.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

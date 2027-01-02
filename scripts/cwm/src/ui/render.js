@@ -302,6 +302,10 @@
               <button type="button" class="cwm-chip cwm-chip-btn cwm-chip-limit" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Bold aussortieren</button>
             </div>
           </div>
+          <div class="cwm-row">
+            <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Einzelnes Outfit beschreiben…"/>
+            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Erstellen</button>
+          </div>
           ${s.clothing.wardrobe.length
             ? `<div class="cwm-wd-list">${s.clothing.wardrobe.map(wdCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Outfits gespeichert.</div>`}`;
@@ -318,13 +322,6 @@
           ${s.clothing.underwearSets.length
             ? `<div class="cwm-wd-list">${s.clothing.underwearSets.map(uwCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Unterwäsche-Sets.</div>`}`;
-      }
-      if (sv === "outer" || sv === "all") {
-        listHtml += `
-          <div class="cwm-row">
-            <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Neues Outfit beschreiben…"/>
-            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Generieren</button>
-          </div>`;
       }
       if (sv === "profile") {
         listHtml += `

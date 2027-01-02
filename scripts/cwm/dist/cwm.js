@@ -1,16 +1,14 @@
 /**
- * Perchance Character & World Manager 7.16.1 (v7.16.0 Re-Audit Patch)
- * - Neighbor-salted msgSig(msg, prevMsg) + legacy v7.15.0 format migration compatibility
- * - Fixed slice(-0) bug in activities pruning when active.length >= 12
- * - Omitted empty () in Dynamic reminder line when relationshipBaseline is blank
- * - Cleaned up remaining nonSysCount msgSig() arguments
- * - Keeps all v7.16.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.2 (Single-Outfit Generator Placement & UX)
+ * - Moved custom single-outfit description generator directly to top of Outfits section
+ * - Preserved existing reaction/reactionNote on custom outfit name overwrite; German toasts
+ * - Keeps all v7.16.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.16.1";
+  const VERSION = "7.16.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -3690,17 +3688,18 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
   }
 
   async function runGenerateSingleOutfit() {
-    if (RUNTIME.isBootstrapping) return;
-    if (typeof oc?.generateText !== "function") return showToast("oc.generateText unavailable.", "error");
+    if (RUNTIME.isBootstrapping) return showToast("Es läuft bereits eine Generierung…", "info");
+    if (typeof oc?.generateText !== "function") return showToast("oc.generateText nicht verfügbar.", "error");
     const state = getState();
     const domVal = document.querySelector('[data-set="clothing.wardrobePrompt"]')?.value;
     const desc = String(domVal ?? state.clothing.wardrobePrompt ?? "").trim();
-    if (!desc) return showToast("Enter an outfit description first.", "error");
+    if (!desc) return showToast("Bitte zuerst eine Outfit-Beschreibung eingeben.", "error");
+    state.clothing.wardrobePrompt = desc;
 
     const { roleText, initCleanText } = getCharTexts();
     const styleCtx = getStyleContext(state);
     RUNTIME.isBootstrapping = true;
-    RUNTIME.busyText = "Generating custom outfit…";
+    RUNTIME.busyText = "Erstelle einzelnes Outfit…";
     render(true);
 
     try {
@@ -3712,7 +3711,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
 
       const { raw, data } = await generateJson(prompt, true);
       const list = extractOutfitsFromParsed(data);
-      const p = list[0] || (data?.name ? data : null);
+      const p = list[0] || (data?.outfit && isObj(data.outfit) ? data.outfit : null) || (data?.name ? data : null);
 
       if (p && p.name) {
         const nm = String(p.name).trim().slice(0, 70);
@@ -3728,18 +3727,24 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           items
         };
         const idx = state.clothing.wardrobe.findIndex((w) => w.name.toLowerCase() === nm.toLowerCase());
-        if (idx >= 0) { entry.id = state.clothing.wardrobe[idx].id; state.clothing.wardrobe[idx] = entry; }
-        else state.clothing.wardrobe.unshift(entry);
+        if (idx >= 0) {
+          entry.id = state.clothing.wardrobe[idx].id;
+          if (state.clothing.wardrobe[idx].reaction) entry.reaction = state.clothing.wardrobe[idx].reaction;
+          if (state.clothing.wardrobe[idx].reactionNote) entry.reactionNote = state.clothing.wardrobe[idx].reactionNote;
+          state.clothing.wardrobe[idx] = entry;
+        } else {
+          state.clothing.wardrobe.unshift(entry);
+        }
 
         state.clothing.wardrobePrompt = "";
         addEvent(state, `Custom outfit created: "${nm}" (${allure}, ${items.length} items).`);
         saveState(state, false);
-        showToast(`Added "${nm}" to wardrobe.`, "success");
+        showToast(`Outfit „${nm}“ hinzugefügt.`, "success");
       } else {
         RUNTIME.lastBootstrapError = `Custom outfit invalid JSON: ${String(raw).slice(0, 90)}`;
         addEvent(state, RUNTIME.lastBootstrapError);
         saveState(state, false);
-        showToast("Outfit JSON invalid (see Debug).", "error");
+        showToast("Outfit-JSON ungültig (siehe Diagnose).", "error");
       }
     } catch (e) {
       RUNTIME.lastBootstrapError = `Custom outfit error: ${e?.message || "unknown"}`;
@@ -4629,6 +4634,10 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
               <button type="button" class="cwm-chip cwm-chip-btn cwm-chip-limit" data-act="trimBold" ${s.clothing.wardrobe.length ? "" : "disabled"}>Bold aussortieren</button>
             </div>
           </div>
+          <div class="cwm-row">
+            <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Einzelnes Outfit beschreiben…"/>
+            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Erstellen</button>
+          </div>
           ${s.clothing.wardrobe.length
             ? `<div class="cwm-wd-list">${s.clothing.wardrobe.map(wdCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Outfits gespeichert.</div>`}`;
@@ -4645,13 +4654,6 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           ${s.clothing.underwearSets.length
             ? `<div class="cwm-wd-list">${s.clothing.underwearSets.map(uwCard).join("")}</div>`
             : `<div class="cwm-card-sub cwm-muted">Noch keine Unterwäsche-Sets.</div>`}`;
-      }
-      if (sv === "outer" || sv === "all") {
-        listHtml += `
-          <div class="cwm-row">
-            <input class="cwm-in" style="flex:1;" value="${escapeHtml(s.clothing.wardrobePrompt)}" data-set="clothing.wardrobePrompt" placeholder="Neues Outfit beschreiben…"/>
-            <button type="button" class="cwm-btn cwm-btn-p" data-act="genOne" ${RUNTIME.isBootstrapping ? "disabled" : ""}>Generieren</button>
-          </div>`;
       }
       if (sv === "profile") {
         listHtml += `

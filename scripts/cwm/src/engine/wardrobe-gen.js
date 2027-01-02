@@ -267,17 +267,18 @@ JSON: {"sets":[{"name":"Preset Name","type":"Matching|Mismatched|Bottom Only|Lin
   }
 
   async function runGenerateSingleOutfit() {
-    if (RUNTIME.isBootstrapping) return;
-    if (typeof oc?.generateText !== "function") return showToast("oc.generateText unavailable.", "error");
+    if (RUNTIME.isBootstrapping) return showToast("Es läuft bereits eine Generierung…", "info");
+    if (typeof oc?.generateText !== "function") return showToast("oc.generateText nicht verfügbar.", "error");
     const state = getState();
     const domVal = document.querySelector('[data-set="clothing.wardrobePrompt"]')?.value;
     const desc = String(domVal ?? state.clothing.wardrobePrompt ?? "").trim();
-    if (!desc) return showToast("Enter an outfit description first.", "error");
+    if (!desc) return showToast("Bitte zuerst eine Outfit-Beschreibung eingeben.", "error");
+    state.clothing.wardrobePrompt = desc;
 
     const { roleText, initCleanText } = getCharTexts();
     const styleCtx = getStyleContext(state);
     RUNTIME.isBootstrapping = true;
-    RUNTIME.busyText = "Generating custom outfit…";
+    RUNTIME.busyText = "Erstelle einzelnes Outfit…";
     render(true);
 
     try {
@@ -289,7 +290,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
 
       const { raw, data } = await generateJson(prompt, true);
       const list = extractOutfitsFromParsed(data);
-      const p = list[0] || (data?.name ? data : null);
+      const p = list[0] || (data?.outfit && isObj(data.outfit) ? data.outfit : null) || (data?.name ? data : null);
 
       if (p && p.name) {
         const nm = String(p.name).trim().slice(0, 70);
@@ -305,18 +306,24 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           items
         };
         const idx = state.clothing.wardrobe.findIndex((w) => w.name.toLowerCase() === nm.toLowerCase());
-        if (idx >= 0) { entry.id = state.clothing.wardrobe[idx].id; state.clothing.wardrobe[idx] = entry; }
-        else state.clothing.wardrobe.unshift(entry);
+        if (idx >= 0) {
+          entry.id = state.clothing.wardrobe[idx].id;
+          if (state.clothing.wardrobe[idx].reaction) entry.reaction = state.clothing.wardrobe[idx].reaction;
+          if (state.clothing.wardrobe[idx].reactionNote) entry.reactionNote = state.clothing.wardrobe[idx].reactionNote;
+          state.clothing.wardrobe[idx] = entry;
+        } else {
+          state.clothing.wardrobe.unshift(entry);
+        }
 
         state.clothing.wardrobePrompt = "";
         addEvent(state, `Custom outfit created: "${nm}" (${allure}, ${items.length} items).`);
         saveState(state, false);
-        showToast(`Added "${nm}" to wardrobe.`, "success");
+        showToast(`Outfit „${nm}“ hinzugefügt.`, "success");
       } else {
         RUNTIME.lastBootstrapError = `Custom outfit invalid JSON: ${String(raw).slice(0, 90)}`;
         addEvent(state, RUNTIME.lastBootstrapError);
         saveState(state, false);
-        showToast("Outfit JSON invalid (see Debug).", "error");
+        showToast("Outfit-JSON ungültig (siehe Diagnose).", "error");
       }
     } catch (e) {
       RUNTIME.lastBootstrapError = `Custom outfit error: ${e?.message || "unknown"}`;
