@@ -38,14 +38,14 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.15.0 (P2 + P3 Audit Fixes)
- * - P2: String-safe cleanJsonFragment; idempotent applyAfterglow; midnight-wrap getDueScheduleItem;
- *   chronological nextSch sorting + mark done; preserve "Rested" mood & clean applyDampedDelta;
- *   preserve wardrobe reaction/reactionNote on overwrite; strip future/disliked clauses in normalizeGeneratedItem;
- *   high-priority retention in updateRollingSummary; lastNpcEventTurn replacing modulo % 6;
- *   metaSnap in snapshots & shared sanitizeState() on JSON import
- * - P3: Removed dead openSections.image; updated Elena character.md refs & base reminder
- * - Keeps all v7.14.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.0 (Re-Audit Fixes & Long-Term Stability)
+ * - Fixed P0/P1 bootstrap regression: empty relationshipBaseline default (no hardcoded stepsiblings)
+ * - Fixed P1 runTimeSkip("nextSch"): only mark schedule item done when reached within 12h cap
+ * - Index-independent msgSig() (uses msg.id or content hash) + O(1) tail-scan watchdog
+ * - Reminder word-cap transparency: RUNTIME.droppedBlocks shown in Diagnose panel
+ * - Auto-pruning for schedule (done/skipped) & completed/paused activities in saveState()
+ * - BM25 threshold adjusted for small archives (N < 5); soft-cap documented in applyDampedDelta()
+ * - Keeps all v7.15.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

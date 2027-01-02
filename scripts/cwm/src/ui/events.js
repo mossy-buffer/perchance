@@ -244,11 +244,9 @@
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
             if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
-            const msgs = getNonSystemMessages();
-            if (!msgs.length) return;
-            const latest = msgs[msgs.length - 1];
+            const latest = getLatestNonSysMessage();
             if (!latest || latest.author !== "ai") return;
-            const sig = msgSig(latest, msgs.length);
+            const sig = msgSig(latest);
             if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
             window.__CWM_V7_LAST_WATCH_SIG__ = sig;
             if (typeof window.__CWM_V7_MSG__ === "function") {

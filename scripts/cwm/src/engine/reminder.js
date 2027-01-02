@@ -299,14 +299,17 @@
         : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
+    const dropped = [];
     let wc = countWords(headerLine) + countWords(closingLine);
     for (const tier of [1, 2, 3]) {
       for (const b of blocks) {
         if (b.p !== tier) continue;
         const n = countWords(b.t);
         if (tier === 1 || (wc + n) <= REMINDER_WORD_CAP) { kept.push(b.t); wc += n; }
+        else { dropped.push(String(b.t).split(/[:(]/)[0].trim()); }
       }
     }
+    RUNTIME.droppedBlocks = dropped;
     kept.push(closingLine);
     return `${MARKER_START}\n${kept.join("\n")}\n${MARKER_END}`;
   }

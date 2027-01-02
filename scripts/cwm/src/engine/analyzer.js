@@ -243,8 +243,12 @@ Allowed keys (omit unchanged!):
         let mins = 60;
         if (nextPick) {
           mins = clamp(nextPick.diff, 10, 720);
-          modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
-          nextPick.sc.status = "done";
+          if (nextPick.diff <= 720) {
+            modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
+            nextPick.sc.status = "done";
+          } else {
+            modeLabel = `+${mins}m (toward ${nextPick.sc.time} ${nextPick.sc.title})`;
+          }
         } else {
           modeLabel = "+60m";
         }

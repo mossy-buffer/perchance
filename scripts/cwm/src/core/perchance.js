@@ -102,18 +102,30 @@
     return all.filter((m) => m && m.author !== "system");
   }
 
-  function msgSig(msg, nonSysCount) {
+  function msgSig(msg) {
     if (!msg) return "__init___0";
+    if (msg.id !== undefined && msg.id !== null && String(msg.id).trim()) {
+      return `id_${String(msg.id).trim()}`;
+    }
     const txt = String(msg.content || "").trim();
+    const mid = txt.length > 96 ? txt.slice(Math.floor(txt.length / 2) - 16, Math.floor(txt.length / 2) + 16) : "";
     let h = 0;
-    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 32)}|${txt.slice(-32)}`;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}`;
     for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
-    return `${(h >>> 0).toString(36)}_${nonSysCount}`;
+    return `c_${(h >>> 0).toString(36)}_${txt.length}`;
+  }
+
+  function getLatestNonSysMessage() {
+    const all = (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) ? oc.thread.messages : [];
+    for (let i = all.length - 1; i >= 0; i--) {
+      if (all[i] && all[i].author !== "system") return all[i];
+    }
+    return null;
   }
 
   function getLatestMsgSig() {
-    const list = getNonSystemMessages();
-    return list.length ? msgSig(list[list.length - 1], list.length) : "__init___0";
+    const latest = getLatestNonSysMessage();
+    return latest ? msgSig(latest) : "__init___0";
   }
 
   function postHiddenFromAi(content) {

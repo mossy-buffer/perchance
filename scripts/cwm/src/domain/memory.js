@@ -111,8 +111,8 @@
       }
       if (!matchedTerms) continue;
       score += (Number(d.entry.importance) || 1) * 0.15;
-      // Avoid noisy single-word false positives on small archives or generic chat
-      const minThreshold = matchedTerms >= 2 ? 0.9 : 1.45;
+      // Avoid noisy single-word false positives on larger archives, while allowing hits when N < 5
+      const minThreshold = matchedTerms >= 2 ? 0.9 : (N < 5 ? 0.25 : 1.45);
       if (score >= minThreshold) scored.push({ entry: d.entry, score });
     }
 

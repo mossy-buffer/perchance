@@ -6,6 +6,7 @@
     const headRoom = d > 0 ? Math.max(0, max - c) / span : Math.max(0, c - min) / span;
     const mult = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, headRoom)));
     const rawStep = d * mult;
+    // Intentionally rounds without forcing +-1 so small nudges soft-cap around ~95 / ~5.
     const step = Math.round(rawStep);
     return clamp(c + step, min, max);
   }

@@ -557,6 +557,7 @@
           <div class="cwm-card-sub">
             <div class="cwm-lbl">Diagnose</div>
             <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Zug: ${s.meta.turnCounter}</div>
+            ${RUNTIME.droppedBlocks?.length ? `<div class="cwm-muted" style="color:#f59e0b;">Verworfen (Word-Cap): ${escapeHtml(RUNTIME.droppedBlocks.join(", "))}</div>` : ""}
             <div class="cwm-muted">roleInstruction: ${diagRoleLen} · initialMessages: ${diagInitLen} · dislikes: ${s.clothing.dislikes.length}</div>
             <div class="cwm-muted">lastBootstrapError: ${escapeHtml(RUNTIME.lastBootstrapError)}</div>
           </div>

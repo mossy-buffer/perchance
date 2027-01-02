@@ -1,4 +1,4 @@
-  const VERSION = "7.15.0";
+  const VERSION = "7.16.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -124,7 +124,7 @@
       }
     },
     profile: {
-      relationshipBaseline: "Adult stepsiblings living together after their parents married.",
+      relationshipBaseline: "",
       visualAppearance: "",
       userName: "",
       userVisualAppearance: "",
@@ -228,6 +228,7 @@
     lastImageDataUrl: "",
     lastImagePrompt: "",
     lastDeltas: {},
+    droppedBlocks: [],
     preReplyHint: "",
     saveTimer: null,
     pendingManualDirty: false,

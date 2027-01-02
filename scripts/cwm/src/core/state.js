@@ -131,6 +131,16 @@
       if (state.memory.events.length > MAX_EVENTS) state.memory.events = state.memory.events.slice(-MAX_EVENTS);
       if (state.fast.openThreads.length > MAX_OPEN_THREADS) state.fast.openThreads = state.fast.openThreads.slice(-MAX_OPEN_THREADS);
       if (state.snapshots.length > MAX_SNAPSHOTS) state.snapshots = state.snapshots.slice(-MAX_SNAPSHOTS);
+      if (Array.isArray(state.fast.agenda?.schedule) && state.fast.agenda.schedule.length > 20) {
+        const pending = state.fast.agenda.schedule.filter((sc) => sc && sc.status === "pending");
+        const finished = state.fast.agenda.schedule.filter((sc) => sc && sc.status !== "pending").slice(-8);
+        state.fast.agenda.schedule = [...pending, ...finished];
+      }
+      if (Array.isArray(state.fast.activities) && state.fast.activities.length > 12) {
+        const active = state.fast.activities.filter((a) => a && a.status === "active");
+        const other = state.fast.activities.filter((a) => a && a.status !== "active").slice(-Math.max(0, 12 - active.length));
+        state.fast.activities = [...active, ...other];
+      }
       oc.thread.customData.cwm7 = state;
     }
     if (syncRem) syncReminder(state);

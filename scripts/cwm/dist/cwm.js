@@ -1,18 +1,18 @@
 /**
- * Perchance Character & World Manager 7.15.0 (P2 + P3 Audit Fixes)
- * - P2: String-safe cleanJsonFragment; idempotent applyAfterglow; midnight-wrap getDueScheduleItem;
- *   chronological nextSch sorting + mark done; preserve "Rested" mood & clean applyDampedDelta;
- *   preserve wardrobe reaction/reactionNote on overwrite; strip future/disliked clauses in normalizeGeneratedItem;
- *   high-priority retention in updateRollingSummary; lastNpcEventTurn replacing modulo % 6;
- *   metaSnap in snapshots & shared sanitizeState() on JSON import
- * - P3: Removed dead openSections.image; updated Elena character.md refs & base reminder
- * - Keeps all v7.14.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.0 (Re-Audit Fixes & Long-Term Stability)
+ * - Fixed P0/P1 bootstrap regression: empty relationshipBaseline default (no hardcoded stepsiblings)
+ * - Fixed P1 runTimeSkip("nextSch"): only mark schedule item done when reached within 12h cap
+ * - Index-independent msgSig() (uses msg.id or content hash) + O(1) tail-scan watchdog
+ * - Reminder word-cap transparency: RUNTIME.droppedBlocks shown in Diagnose panel
+ * - Auto-pruning for schedule (done/skipped) & completed/paused activities in saveState()
+ * - BM25 threshold adjusted for small archives (N < 5); soft-cap documented in applyDampedDelta()
+ * - Keeps all v7.15.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.15.0";
+  const VERSION = "7.16.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -138,7 +138,7 @@
       }
     },
     profile: {
-      relationshipBaseline: "Adult stepsiblings living together after their parents married.",
+      relationshipBaseline: "",
       visualAppearance: "",
       userName: "",
       userVisualAppearance: "",
@@ -242,6 +242,7 @@
     lastImageDataUrl: "",
     lastImagePrompt: "",
     lastDeltas: {},
+    droppedBlocks: [],
     preReplyHint: "",
     saveTimer: null,
     pendingManualDirty: false,
@@ -420,18 +421,30 @@
     return all.filter((m) => m && m.author !== "system");
   }
 
-  function msgSig(msg, nonSysCount) {
+  function msgSig(msg) {
     if (!msg) return "__init___0";
+    if (msg.id !== undefined && msg.id !== null && String(msg.id).trim()) {
+      return `id_${String(msg.id).trim()}`;
+    }
     const txt = String(msg.content || "").trim();
+    const mid = txt.length > 96 ? txt.slice(Math.floor(txt.length / 2) - 16, Math.floor(txt.length / 2) + 16) : "";
     let h = 0;
-    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 32)}|${txt.slice(-32)}`;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}`;
     for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
-    return `${(h >>> 0).toString(36)}_${nonSysCount}`;
+    return `c_${(h >>> 0).toString(36)}_${txt.length}`;
+  }
+
+  function getLatestNonSysMessage() {
+    const all = (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) ? oc.thread.messages : [];
+    for (let i = all.length - 1; i >= 0; i--) {
+      if (all[i] && all[i].author !== "system") return all[i];
+    }
+    return null;
   }
 
   function getLatestMsgSig() {
-    const list = getNonSystemMessages();
-    return list.length ? msgSig(list[list.length - 1], list.length) : "__init___0";
+    const latest = getLatestNonSysMessage();
+    return latest ? msgSig(latest) : "__init___0";
   }
 
   function postHiddenFromAi(content) {
@@ -631,6 +644,16 @@
       if (state.memory.events.length > MAX_EVENTS) state.memory.events = state.memory.events.slice(-MAX_EVENTS);
       if (state.fast.openThreads.length > MAX_OPEN_THREADS) state.fast.openThreads = state.fast.openThreads.slice(-MAX_OPEN_THREADS);
       if (state.snapshots.length > MAX_SNAPSHOTS) state.snapshots = state.snapshots.slice(-MAX_SNAPSHOTS);
+      if (Array.isArray(state.fast.agenda?.schedule) && state.fast.agenda.schedule.length > 20) {
+        const pending = state.fast.agenda.schedule.filter((sc) => sc && sc.status === "pending");
+        const finished = state.fast.agenda.schedule.filter((sc) => sc && sc.status !== "pending").slice(-8);
+        state.fast.agenda.schedule = [...pending, ...finished];
+      }
+      if (Array.isArray(state.fast.activities) && state.fast.activities.length > 12) {
+        const active = state.fast.activities.filter((a) => a && a.status === "active");
+        const other = state.fast.activities.filter((a) => a && a.status !== "active").slice(-Math.max(0, 12 - active.length));
+        state.fast.activities = [...active, ...other];
+      }
       oc.thread.customData.cwm7 = state;
     }
     if (syncRem) syncReminder(state);
@@ -1463,6 +1486,7 @@
     const headRoom = d > 0 ? Math.max(0, max - c) / span : Math.max(0, c - min) / span;
     const mult = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, headRoom)));
     const rawStep = d * mult;
+    // Intentionally rounds without forcing +-1 so small nudges soft-cap around ~95 / ~5.
     const step = Math.round(rawStep);
     return clamp(c + step, min, max);
   }
@@ -1709,8 +1733,8 @@
       }
       if (!matchedTerms) continue;
       score += (Number(d.entry.importance) || 1) * 0.15;
-      // Avoid noisy single-word false positives on small archives or generic chat
-      const minThreshold = matchedTerms >= 2 ? 0.9 : 1.45;
+      // Avoid noisy single-word false positives on larger archives, while allowing hits when N < 5
+      const minThreshold = matchedTerms >= 2 ? 0.9 : (N < 5 ? 0.25 : 1.45);
       if (score >= minThreshold) scored.push({ entry: d.entry, score });
     }
 
@@ -2037,14 +2061,17 @@
         : `IMPORTANT: Right now ${chName} is at "${cLoc}" (${nowOutfitBrief}). React ONLY to the very latest message and continue the current scene—do NOT revert to earlier locations, plans, or replies! Never act for ${uName}, mention stats, or echo these notes. Match the language of the latest user message.`);
 
     const kept = [headerLine];
+    const dropped = [];
     let wc = countWords(headerLine) + countWords(closingLine);
     for (const tier of [1, 2, 3]) {
       for (const b of blocks) {
         if (b.p !== tier) continue;
         const n = countWords(b.t);
         if (tier === 1 || (wc + n) <= REMINDER_WORD_CAP) { kept.push(b.t); wc += n; }
+        else { dropped.push(String(b.t).split(/[:(]/)[0].trim()); }
       }
     }
+    RUNTIME.droppedBlocks = dropped;
     kept.push(closingLine);
     return `${MARKER_START}\n${kept.join("\n")}\n${MARKER_END}`;
   }
@@ -2871,8 +2898,12 @@ Allowed keys (omit unchanged!):
         let mins = 60;
         if (nextPick) {
           mins = clamp(nextPick.diff, 10, 720);
-          modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
-          nextPick.sc.status = "done";
+          if (nextPick.diff <= 720) {
+            modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
+            nextPick.sc.status = "done";
+          } else {
+            modeLabel = `+${mins}m (toward ${nextPick.sc.time} ${nextPick.sc.title})`;
+          }
         } else {
           modeLabel = "+60m";
         }
@@ -4828,6 +4859,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           <div class="cwm-card-sub">
             <div class="cwm-lbl">Diagnose</div>
             <div class="cwm-muted">CWM ${VERSION} · Reminder: ${countWords(rem)} / ${REMINDER_WORD_CAP} Wörter · Zug: ${s.meta.turnCounter}</div>
+            ${RUNTIME.droppedBlocks?.length ? `<div class="cwm-muted" style="color:#f59e0b;">Verworfen (Word-Cap): ${escapeHtml(RUNTIME.droppedBlocks.join(", "))}</div>` : ""}
             <div class="cwm-muted">roleInstruction: ${diagRoleLen} · initialMessages: ${diagInitLen} · dislikes: ${s.clothing.dislikes.length}</div>
             <div class="cwm-muted">lastBootstrapError: ${escapeHtml(RUNTIME.lastBootstrapError)}</div>
           </div>
@@ -5116,11 +5148,9 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
             if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
-            const msgs = getNonSystemMessages();
-            if (!msgs.length) return;
-            const latest = msgs[msgs.length - 1];
+            const latest = getLatestNonSysMessage();
             if (!latest || latest.author !== "ai") return;
-            const sig = msgSig(latest, msgs.length);
+            const sig = msgSig(latest);
             if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
             window.__CWM_V7_LAST_WATCH_SIG__ = sig;
             if (typeof window.__CWM_V7_MSG__ === "function") {
