@@ -10,6 +10,37 @@
   function renderModal(state) {
     if (!RUNTIME.modal) return "";
     const { type, id } = RUNTIME.modal;
+    if (type === "timeskip") {
+      const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
+      const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
+        if (sc.status !== "pending") return false;
+        const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+        return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
+      });
+      return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="timeskip">
+        <div class="cwm-title">Zeitsprung & Übergang</div>
+        <div class="cwm-muted">Dreht die Uhr weiter, aktualisiert Müdigkeit/Stimmung und schreibt automatisch eine kurze Zwischenstory in den Chat.</div>
+        <div>
+          <div class="cwm-lbl">Dauer</div>
+          <select class="cwm-sel" name="skipMode">
+            <option value="30">+30 Minuten</option>
+            <option value="60" selected>+1 Stunde</option>
+            <option value="120">+2 Stunden</option>
+            <option value="240">+4 Stunden</option>
+            ${nextSch ? `<option value="nextSch">Bis Termin: ${escapeHtml(nextSch.time)} — ${escapeHtml(nextSch.title)}</option>` : ""}
+            <option value="sleep">Nächster Morgen (08:30 Uhr)</option>
+          </select>
+        </div>
+        <div>
+          <div class="cwm-lbl">Hinweis (optional)</div>
+          <input class="cwm-in" name="skipHint" placeholder="Leer lassen = KI erfindet die Zwischenzeit selbst"/>
+        </div>
+        <div class="cwm-grid c2">
+          <button type="button" class="cwm-btn cwm-btn-p" data-act="saveModal">Zeitsprung starten</button>
+          <button type="button" class="cwm-btn" data-act="close">Abbrechen</button>
+        </div>
+      </div></div>`;
+    }
     if (type === "onboarding") {
       const pi = state.profile.intimacy;
       const uName = getUserName(state);
@@ -153,7 +184,14 @@
     const upsert = (arr, item) => { const idx = arr.findIndex((x) => x.id === item.id); if (idx >= 0) arr[idx] = item; else arr.push(item); };
     let isClothingEdit = false;
 
-    if (t === "onboarding") {
+    if (t === "timeskip") {
+      const skipMode = getVal("skipMode") || "60";
+      const skipHint = getVal("skipHint").trim().slice(0, 240);
+      RUNTIME.modal = null;
+      render(true);
+      runTimeSkip(skipMode, skipHint);
+      return;
+    } else if (t === "onboarding") {
       const prevLang = s.meta.language || "auto";
       const lang = getVal("language");
       s.meta.language = LANGUAGES.includes(lang) ? lang : "auto";

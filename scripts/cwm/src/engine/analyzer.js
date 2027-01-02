@@ -194,3 +194,89 @@ Allowed keys (omit unchanged!):
       if (RUNTIME.queue.length) processQueue();
     }
   }
+
+  async function runTimeSkip(skipMode = "60", hint = "") {
+    if (RUNTIME.isProcessing || RUNTIME.isBootstrapping) return;
+    const state = getState();
+    const uName = getUserName(state), chName = getCharName();
+    const oldTimeStr = formatTime(state.world.time);
+    let modeLabel = "";
+
+    RUNTIME.isProcessing = true;
+    RUNTIME.busyText = "Erstelle Übergangsstory…";
+    render(false);
+
+    try {
+      if (skipMode === "sleep") {
+        applySceneShortcut(state, "sleep");
+        modeLabel = "next morning";
+      } else if (skipMode === "nextSch") {
+        const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
+        const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
+          if (sc.status !== "pending") return false;
+          const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+          return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
+        });
+        let mins = 60;
+        if (nextSch) {
+          const m = String(nextSch.time).trim().match(/^(\d{1,2}):(\d{2})$/);
+          mins = clamp((Number(m[1]) * 60 + Number(m[2])) - nowM, 10, 720);
+          modeLabel = `until ${nextSch.time} (${nextSch.title})`;
+        } else {
+          modeLabel = "+60m";
+        }
+        state.world.time = advanceTime(state.world.time, mins);
+        applyTimeDecay(state, mins, null);
+      } else {
+        const mins = clamp(Number(skipMode) || 60, 5, 1440);
+        state.world.time = advanceTime(state.world.time, mins);
+        applyTimeDecay(state, mins, null);
+        modeLabel = `+${mins}m`;
+      }
+
+      const newTimeStr = formatTime(state.world.time);
+      const tod = getTimeOfDay(state.world.time);
+      const langPref = state.meta?.language || "auto";
+      const recentMsgs = getNonSystemMessages().slice(-4).map((m) => `${m.author}: ${String(m.content || "").slice(0, 220)}`).join("\n");
+      const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentMsgs));
+      const langName = useGerman ? "natural German" : "natural English";
+
+      let story = "";
+      if (typeof oc?.generateText === "function") {
+        const ctx = {
+          from: oldTimeStr,
+          to: `${newTimeStr} (${tod})`,
+          places: state.world.places.slice(0, 8),
+          npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location}, ${n.status})`),
+          openThreads: state.fast.openThreads.slice(0, 3),
+          pendingPlans: (state.fast.agenda.schedule || []).filter((s) => s.status === "pending").slice(0, 2).map((s) => `${s.time} ${s.title}`),
+          stage: state.slow.relationship.stage,
+          mood: state.fast.mood.primary,
+          lastLocations: { [uName]: state.world.locations.user.location, [chName]: state.world.locations.character.location }
+        };
+        const res = await oc.generateText({
+          instruction: `Write a short, grounded roleplay transition paragraph (2-3 sentences) in ${langName} bridging the gap from ${oldTimeStr} to ${newTimeStr} (${tod}).\nInvent what naturally happened in the meantime for ${uName}, ${chName}, and any nearby NPCs—grounded in the setting, time of day, and open plans.\nEnd right as a fresh moment starts where ${uName} and ${chName} can naturally interact again.\nDo NOT speak for ${uName}, mention stats, use headings, or add commentary.\n${hint ? `User hint (incorporate naturally): ${hint}\n` : ""}Context: ${JSON.stringify(ctx)}\nRecent chat:\n${recentMsgs || "(start)"}`
+        });
+        story = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+      }
+      if (!story) {
+        story = useGerman
+          ? `Es ist inzwischen ${newTimeStr} Uhr (${tod}).`
+          : `It is now ${newTimeStr} (${tod}).`;
+      }
+
+      if (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) {
+        oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
+      }
+      state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
+      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
+      saveState(state, true);
+      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");
+    } catch (e) {
+      showToast("Zeitsprung-Fehler: " + (e?.message || "unbekannt"), "error");
+    } finally {
+      RUNTIME.isProcessing = false;
+      RUNTIME.busyText = "";
+      render(false);
+    }
+  }

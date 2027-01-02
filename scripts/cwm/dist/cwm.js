@@ -1,15 +1,15 @@
 /**
- * Perchance Character & World Manager 7.10.2 (Fix 2.5s Chat Auto-Scroll Jump)
- * - Made getState() read-only when already initialized (stopped rewriting oc.thread.customData.cwm7 every read)
- * - Made 2.5s watchdog read oc.thread.customData.cwm7 directly without allocating/mutating reactive proxy
- * - Diffs target.reminderMessage before assigning to avoid redundant proxy writes
- * - Keeps all v7.10.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.11.0 (1-Click Zeitsprung & Auto Transition Story)
+ * - Adds Zeitsprung modal on Jetzt tab (+30m/+1h/+2h/+4h/next schedule/next morning + optional hint)
+ * - Advances clock & applies time decay, generates a fitting transition story automatically,
+ *   and posts it to the chat with expectsReply:false
+ * - Keeps all v7.10.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.10.2";
+  const VERSION = "7.11.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -2700,6 +2700,92 @@ Allowed keys (omit unchanged!):
     }
   }
 
+  async function runTimeSkip(skipMode = "60", hint = "") {
+    if (RUNTIME.isProcessing || RUNTIME.isBootstrapping) return;
+    const state = getState();
+    const uName = getUserName(state), chName = getCharName();
+    const oldTimeStr = formatTime(state.world.time);
+    let modeLabel = "";
+
+    RUNTIME.isProcessing = true;
+    RUNTIME.busyText = "Erstelle Übergangsstory…";
+    render(false);
+
+    try {
+      if (skipMode === "sleep") {
+        applySceneShortcut(state, "sleep");
+        modeLabel = "next morning";
+      } else if (skipMode === "nextSch") {
+        const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
+        const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
+          if (sc.status !== "pending") return false;
+          const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+          return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
+        });
+        let mins = 60;
+        if (nextSch) {
+          const m = String(nextSch.time).trim().match(/^(\d{1,2}):(\d{2})$/);
+          mins = clamp((Number(m[1]) * 60 + Number(m[2])) - nowM, 10, 720);
+          modeLabel = `until ${nextSch.time} (${nextSch.title})`;
+        } else {
+          modeLabel = "+60m";
+        }
+        state.world.time = advanceTime(state.world.time, mins);
+        applyTimeDecay(state, mins, null);
+      } else {
+        const mins = clamp(Number(skipMode) || 60, 5, 1440);
+        state.world.time = advanceTime(state.world.time, mins);
+        applyTimeDecay(state, mins, null);
+        modeLabel = `+${mins}m`;
+      }
+
+      const newTimeStr = formatTime(state.world.time);
+      const tod = getTimeOfDay(state.world.time);
+      const langPref = state.meta?.language || "auto";
+      const recentMsgs = getNonSystemMessages().slice(-4).map((m) => `${m.author}: ${String(m.content || "").slice(0, 220)}`).join("\n");
+      const useGerman = langPref === "de" || (langPref === "auto" && /[äöüß]|\b(ich|du|und|nicht|ist|ein|eine|mit|noch|auf|für)\b/i.test(recentMsgs));
+      const langName = useGerman ? "natural German" : "natural English";
+
+      let story = "";
+      if (typeof oc?.generateText === "function") {
+        const ctx = {
+          from: oldTimeStr,
+          to: `${newTimeStr} (${tod})`,
+          places: state.world.places.slice(0, 8),
+          npcs: state.world.npcs.slice(0, 4).map((n) => `${n.name} (${n.location}, ${n.status})`),
+          openThreads: state.fast.openThreads.slice(0, 3),
+          pendingPlans: (state.fast.agenda.schedule || []).filter((s) => s.status === "pending").slice(0, 2).map((s) => `${s.time} ${s.title}`),
+          stage: state.slow.relationship.stage,
+          mood: state.fast.mood.primary,
+          lastLocations: { [uName]: state.world.locations.user.location, [chName]: state.world.locations.character.location }
+        };
+        const res = await oc.generateText({
+          instruction: `Write a short, grounded roleplay transition paragraph (2-3 sentences) in ${langName} bridging the gap from ${oldTimeStr} to ${newTimeStr} (${tod}).\nInvent what naturally happened in the meantime for ${uName}, ${chName}, and any nearby NPCs—grounded in the setting, time of day, and open plans.\nEnd right as a fresh moment starts where ${uName} and ${chName} can naturally interact again.\nDo NOT speak for ${uName}, mention stats, use headings, or add commentary.\n${hint ? `User hint (incorporate naturally): ${hint}\n` : ""}Context: ${JSON.stringify(ctx)}\nRecent chat:\n${recentMsgs || "(start)"}`
+        });
+        story = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+      }
+      if (!story) {
+        story = useGerman
+          ? `Es ist inzwischen ${newTimeStr} Uhr (${tod}).`
+          : `It is now ${newTimeStr} (${tod}).`;
+      }
+
+      if (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) {
+        oc.thread.messages.push({ author: "system", content: story, expectsReply: false });
+      }
+      state.fast.sceneFocus = story.split(/(?<=[.!?])\s+/)[0].slice(0, 140);
+      addEvent(state, `Time skip ${oldTimeStr} → ${newTimeStr} (${modeLabel}).`);
+      saveState(state, true);
+      showToast(useGerman ? `Zeitsprung bis ${newTimeStr} Uhr.` : `Skipped to ${newTimeStr}.`, "success");
+    } catch (e) {
+      showToast("Zeitsprung-Fehler: " + (e?.message || "unbekannt"), "error");
+    } finally {
+      RUNTIME.isProcessing = false;
+      RUNTIME.busyText = "";
+      render(false);
+    }
+  }
+
   // === engine/bootstrap.js ===
   function stripBootstrapHtml(s) {
     return String(s || "")
@@ -3720,6 +3806,37 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
   function renderModal(state) {
     if (!RUNTIME.modal) return "";
     const { type, id } = RUNTIME.modal;
+    if (type === "timeskip") {
+      const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
+      const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
+        if (sc.status !== "pending") return false;
+        const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+        return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
+      });
+      return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="timeskip">
+        <div class="cwm-title">Zeitsprung & Übergang</div>
+        <div class="cwm-muted">Dreht die Uhr weiter, aktualisiert Müdigkeit/Stimmung und schreibt automatisch eine kurze Zwischenstory in den Chat.</div>
+        <div>
+          <div class="cwm-lbl">Dauer</div>
+          <select class="cwm-sel" name="skipMode">
+            <option value="30">+30 Minuten</option>
+            <option value="60" selected>+1 Stunde</option>
+            <option value="120">+2 Stunden</option>
+            <option value="240">+4 Stunden</option>
+            ${nextSch ? `<option value="nextSch">Bis Termin: ${escapeHtml(nextSch.time)} — ${escapeHtml(nextSch.title)}</option>` : ""}
+            <option value="sleep">Nächster Morgen (08:30 Uhr)</option>
+          </select>
+        </div>
+        <div>
+          <div class="cwm-lbl">Hinweis (optional)</div>
+          <input class="cwm-in" name="skipHint" placeholder="Leer lassen = KI erfindet die Zwischenzeit selbst"/>
+        </div>
+        <div class="cwm-grid c2">
+          <button type="button" class="cwm-btn cwm-btn-p" data-act="saveModal">Zeitsprung starten</button>
+          <button type="button" class="cwm-btn" data-act="close">Abbrechen</button>
+        </div>
+      </div></div>`;
+    }
     if (type === "onboarding") {
       const pi = state.profile.intimacy;
       const uName = getUserName(state);
@@ -3863,7 +3980,14 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     const upsert = (arr, item) => { const idx = arr.findIndex((x) => x.id === item.id); if (idx >= 0) arr[idx] = item; else arr.push(item); };
     let isClothingEdit = false;
 
-    if (t === "onboarding") {
+    if (t === "timeskip") {
+      const skipMode = getVal("skipMode") || "60";
+      const skipHint = getVal("skipHint").trim().slice(0, 240);
+      RUNTIME.modal = null;
+      render(true);
+      runTimeSkip(skipMode, skipHint);
+      return;
+    } else if (t === "onboarding") {
       const prevLang = s.meta.language || "auto";
       const lang = getVal("language");
       s.meta.language = LANGUAGES.includes(lang) ? lang : "auto";
@@ -4159,7 +4283,10 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           </div>
           ${w.pendingNpcEvent ? `<div style="color:#f2cc60;font-size:12px;"><strong>NPC-Event:</strong> ${escapeHtml(w.pendingNpcEvent)}</div>` : ""}
         </div>
-        <button type="button" class="cwm-btn cwm-btn-p" data-act="genImg" ${RUNTIME.isGeneratingImage ? "disabled" : ""}>${RUNTIME.isGeneratingImage ? "Bild wird erstellt…" : "Schnellbild"}</button>
+        <div class="cwm-grid c2">
+          <button type="button" class="cwm-btn cwm-btn-p" data-act="genImg" ${RUNTIME.isGeneratingImage ? "disabled" : ""}>${RUNTIME.isGeneratingImage ? "Bild wird erstellt…" : "Schnellbild"}</button>
+          <button type="button" class="cwm-btn" data-act="modal" data-m="timeskip" ${busy ? "disabled" : ""}>Zeitsprung</button>
+        </div>
         <div class="cwm-grid c4">
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="15">+15 Min</button>
           <button type="button" class="cwm-btn cwm-btn-sm" data-act="advTime" data-v="60">+1 Std</button>

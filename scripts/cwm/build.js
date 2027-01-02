@@ -38,11 +38,11 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.10.2 (Fix 2.5s Chat Auto-Scroll Jump)
- * - Made getState() read-only when already initialized (stopped rewriting oc.thread.customData.cwm7 every read)
- * - Made 2.5s watchdog read oc.thread.customData.cwm7 directly without allocating/mutating reactive proxy
- * - Diffs target.reminderMessage before assigning to avoid redundant proxy writes
- * - Keeps all v7.10.1-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.11.0 (1-Click Zeitsprung & Auto Transition Story)
+ * - Adds Zeitsprung modal on Jetzt tab (+30m/+1h/+2h/+4h/next schedule/next morning + optional hint)
+ * - Advances clock & applies time decay, generates a fitting transition story automatically,
+ *   and posts it to the chat with expectsReply:false
+ * - Keeps all v7.10.2-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
