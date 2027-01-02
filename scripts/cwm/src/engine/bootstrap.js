@@ -288,7 +288,7 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
     return false;
   }
 
-  async function runGenerateIntimacy() {
+  async function runGenerateIntimacy(preserveExp = false) {
     if (RUNTIME.isBootstrapping) return;
     const { roleText } = getCharTexts();
     const state = getState();
@@ -303,7 +303,7 @@ RULES:
 Description: ${roleText.slice(0, 1600)}
 JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"outerPersona":"cheerful/teasing","naturalTendency":"soft/submissive"},"preferences":[{"label":"specific dynamic or preference","rating":"love|like|curious|neutral|hesitant|dislike|hard_limit","note":"short nuance"}]}`, true);
       if (p) {
-        if (EXP_LEVELS.includes(p.experienceLevel)) state.profile.intimacy.experienceLevel = p.experienceLevel;
+        if (!preserveExp && EXP_LEVELS.includes(p.experienceLevel)) state.profile.intimacy.experienceLevel = p.experienceLevel;
         if (isObj(p.roleDynamics)) {
           if (p.roleDynamics.outerPersona) state.profile.intimacy.roleDynamics.outerPersona = String(p.roleDynamics.outerPersona).slice(0, 120);
           if (p.roleDynamics.naturalTendency) state.profile.intimacy.roleDynamics.naturalTendency = String(p.roleDynamics.naturalTendency).slice(0, 140);
@@ -336,7 +336,7 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     const openOk = await runBootstrapOpening(false);
     if (genPreferences && !getState().profile.intimacy.preferences.length) {
       await sleep(220);
-      await runGenerateIntimacy();
+      await runGenerateIntimacy(true);
     }
     if (genOutfits) {
       await sleep(220);

@@ -167,7 +167,7 @@
       if (!s.meta.bootstrapped) {
         runFullBootstrap(false, { genOutfits, genPreferences });
       } else if (genPreferences && !s.profile.intimacy.preferences.length) {
-        runGenerateIntimacy();
+        runGenerateIntimacy(true);
       } else {
         showToast("Setup gespeichert.", "success");
       }

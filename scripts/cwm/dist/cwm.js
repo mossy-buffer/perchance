@@ -1,15 +1,14 @@
 /**
- * Perchance Character & World Manager 7.8.1 (Wait for Setup & Modal Render Protection)
- * - Auto-bootstrap and auto-analyze watchdog now wait until onboarding is completed/skipped
- * - Open modals are protected from background render(true) wipes during async steps
- * - Skipping onboarding on a fresh chat cleanly triggers bootstrap afterwards
- * - Keeps all v7.8.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.8.2 (Onboarding Audit Fixes)
+ * - Gated MessageAdded auto-analysis on meta.onboarded and closed modal (not just watchdog)
+ * - Preserved user-chosen experienceLevel when generating preferences from onboarding
+ * - Keeps all v7.8.1-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.8.1";
+  const VERSION = "7.8.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -2939,7 +2938,7 @@ JSON: {"worldTime":{"year":2026,"month":10,"day":31,"hour":19,"minute":30},"priv
     return false;
   }
 
-  async function runGenerateIntimacy() {
+  async function runGenerateIntimacy(preserveExp = false) {
     if (RUNTIME.isBootstrapping) return;
     const { roleText } = getCharTexts();
     const state = getState();
@@ -2954,7 +2953,7 @@ RULES:
 Description: ${roleText.slice(0, 1600)}
 JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"outerPersona":"cheerful/teasing","naturalTendency":"soft/submissive"},"preferences":[{"label":"specific dynamic or preference","rating":"love|like|curious|neutral|hesitant|dislike|hard_limit","note":"short nuance"}]}`, true);
       if (p) {
-        if (EXP_LEVELS.includes(p.experienceLevel)) state.profile.intimacy.experienceLevel = p.experienceLevel;
+        if (!preserveExp && EXP_LEVELS.includes(p.experienceLevel)) state.profile.intimacy.experienceLevel = p.experienceLevel;
         if (isObj(p.roleDynamics)) {
           if (p.roleDynamics.outerPersona) state.profile.intimacy.roleDynamics.outerPersona = String(p.roleDynamics.outerPersona).slice(0, 120);
           if (p.roleDynamics.naturalTendency) state.profile.intimacy.roleDynamics.naturalTendency = String(p.roleDynamics.naturalTendency).slice(0, 140);
@@ -2987,7 +2986,7 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     const openOk = await runBootstrapOpening(false);
     if (genPreferences && !getState().profile.intimacy.preferences.length) {
       await sleep(220);
-      await runGenerateIntimacy();
+      await runGenerateIntimacy(true);
     }
     if (genOutfits) {
       await sleep(220);
@@ -3751,7 +3750,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       if (!s.meta.bootstrapped) {
         runFullBootstrap(false, { genOutfits, genPreferences });
       } else if (genPreferences && !s.profile.intimacy.preferences.length) {
-        runGenerateIntimacy();
+        runGenerateIntimacy(true);
       } else {
         showToast("Setup gespeichert.", "success");
       }
@@ -4644,7 +4643,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       saveState(s, false);
       showToast("Repetition detected — next turn will push new phrasing.", "error");
     }
-    if (s.meta.options.autoAnalyze) enqueueAnalysis(true);
+    if (s.meta.onboarded && s.meta.options.autoAnalyze && !RUNTIME.modal) enqueueAnalysis(true);
   };
 
   window.__CWM_V7_SYNC__ = () => {

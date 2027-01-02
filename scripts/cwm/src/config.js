@@ -1,4 +1,4 @@
-  const VERSION = "7.8.1";
+  const VERSION = "7.8.2";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;

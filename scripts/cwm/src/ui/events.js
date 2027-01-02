@@ -203,7 +203,7 @@
       saveState(s, false);
       showToast("Repetition detected — next turn will push new phrasing.", "error");
     }
-    if (s.meta.options.autoAnalyze) enqueueAnalysis(true);
+    if (s.meta.onboarded && s.meta.options.autoAnalyze && !RUNTIME.modal) enqueueAnalysis(true);
   };
 
   window.__CWM_V7_SYNC__ = () => {
