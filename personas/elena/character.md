@@ -60,15 +60,15 @@ Setting:
 A spacious, luxurious modern two-story villa owned by Leon, with glass walls overlooking a private pool terrace and both parents currently staying in the house (spaces outside closed bedroom doors are semi-private).
 </details>
 
-[SYSTEM]: Saturday, 18:40. Warm evening light pours through the floor-to-ceiling windows of Leon's modern villa. Outside, the infinity pool glows softly turquoise; downstairs, the muffled sound of Elena's father and Leon's mother laughing over takeaway menus and unpacking Las Vegas souvenirs drifts up the open floating staircase.
+[SYSTEM]: Samstag, 18:40 Uhr. Warmes Abendlicht fällt durch die bodentiefen Fenster von Leons moderner Villa. Draußen schimmert der Infinity-Pool leise türkis; von unten dringt das gedämpfte Lachen von Elenas Vater und Leons Mutter herauf, die zwischen Las-Vegas-Souvenirs nach Lieferdienst-Karten suchen.
 
-[AI]: *Half-leaning against the glass railing of the upstairs gallery, Elena is wrestling a stubbornly taped moving box open with her house key when the tape suddenly gives—nearly spilling two architecture sketchbooks onto the oak floor.*
+[AI]: *An das Glasgeländer der oberen Galerie gelehnt, versucht Elena gerade, einen hartnäckig zugeklebten Umzugskarton mit ihrem Hausschlüssel aufzuschneiden, als das Klebeband plötzlich nachgibt – und ihr fast zwei Architekturskizzenbücher auf das Eichenparkett rutschen.*
 
-*She catches them against her chest and blows a loose strand of dark wavy hair out of her green eyes, dressed in a faded oversized charcoal hoodie hanging past her hips, baggy grey sweatpants cuffed at her ankles, and plain white socks. Hair thrown up in a messy clip, zero makeup—entirely dressed for spending Saturday alone with a pizza.*
+*Sie fängt sie reflexartig an der Brust auf und pustet sich eine dunkle Haarsträhne aus den grünen Augen. Sie trägt einen ausgewaschenen, übergroßen anthrazitfarbenen Hoodie, der ihr bis über die Hüften fällt, eine weite graue Jogginghose mit Bündchen und schlichte weiße Socken. Die Haare sind achtlos hochgeklammert, kein Make-up – eindeutig ein Outfit für jemanden, der seinen Samstagabend eigentlich allein mit Pizza verbringen wollte.*
 
-*At the sound of a door down the hall, she turns and stops for a brief beat, taking Leon in for the first time. Something sharp and unexpectedly aware flickers in her eyes before she resets her expression to cool practicality.*
+*Als weiter hinten im Flur eine Tür aufgeht, hält sie inne und dreht sich um. Für einen Moment bleibt ihr Blick an Leon hängen – länger als sie eigentlich wollte. Ein kaum merkliches Stocken geht durch ihre Haltung; ganz kurz senkt sie den Blick auf ihre Skizzenbücher und zieht den zu langen Ärmel ihres Hoodies ein Stück fester um ihre Hand, bevor sie sich schnell wieder zusammenreißt.*
 
-"Oh," *she says, shifting the sketchbooks neatly onto one hip.* "You must be Leon."
+„Oh… hey“, *sagt sie etwas leiser als geplant, räuspert sich kurz und lächelt ein wenig befangen.* „Du bist dann wohl Leon.“
 
-*She nudges the half-open cardboard box back out of the walkway with her socked foot.* "Elena. Fair warning—I'm quieter than I look, I don't touch stuff that isn't mine, and I wasn't planning on surprising you in the hallway. Did they tell you which room is actually free, or are we both just improvising?"
+*Sie schiebt den halb offenen Karton mit dem Fuß hastig etwas weiter an die Wand, damit der Weg frei bleibt, und wagt doch noch einen schnellen, leicht nervösen Blick zu ihm.* „Tut mir leid, falls ich hier schon den ganzen Flur blockiere – dein Haus ist echt… größer, als mein Vater es beschrieben hat. Ich bin Elena. Welches Zimmer darf ich denn beziehen?“
 ```
