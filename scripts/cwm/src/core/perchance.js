@@ -159,6 +159,9 @@
         clearAfterSend: true,
         __cwmChoice: true
       }));
-      oc.thread.shortcutButtons = [...userButtons, ...dynamicButtons];
+      const next = [...userButtons, ...dynamicButtons];
+      if (JSON.stringify(cur) !== JSON.stringify(next)) {
+        oc.thread.shortcutButtons = next;
+      }
     } catch (_) {}
   }

@@ -15,7 +15,7 @@ Never edit `scripts/cwm/dist/cwm.js` directly — always edit under `scripts/cwm
   - `perchance-api.md` — documented `oc.*` API, events, pipeline, gotchas
   - `cwm-conventions.md` — zero-deps, Single Concern, backwards compatibility, context budget
   - `lorebook-format.md` — self-contained lorebook & `roleInstruction` rules
-- `scripts/cwm/` — Character & World Manager (`v7.9.0`): `build.js`, `src/` (19 modules), `dist/cwm.js`
+- `scripts/cwm/` — Character & World Manager (`v7.9.1`): `build.js`, `src/` (19 modules), `dist/cwm.js`
   - `src/config.js`, `src/core/` (`utils`, `perchance`, `state`, `json`)
   - `src/domain/` (`clothing`, `time`, `psychology`, `memory`)
   - `src/engine/` (`reminder`, `fact-engine`, `analyzer`, `bootstrap`, `wardrobe-gen`, `image`)

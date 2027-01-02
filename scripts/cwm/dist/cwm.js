@@ -1,15 +1,16 @@
 /**
- * Perchance Character & World Manager 7.9.0 (Chat Language Selection & Opening Translation)
- * - Choose chat language (auto | de | en) during onboarding or in Mehr -> System
- * - One-time opening message translation for fresh threads (skips hiddenFrom=ai/user blocks)
- * - Priority-1 Language directive in buildReminder when de/en is selected
- * - Keeps all v7.8.2-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.9.1 (Translation, Onboarding Prefs & Tension Balance)
+ * - Opening translation now handles embedded <details> prefixes, translates all paragraphs, and retries if truncated
+ * - Entering a kinkPrompt in Setup auto-triggers preference generation even if prefMode stayed on "empty"
+ * - Rebalanced early toneMap, hesitation double-stacking, and innerConflict coupling so normal small talk stays calm
+ * - Diffs oc.thread.shortcutButtons before assigning to avoid redundant parent UI updates
+ * - Keeps all v7.9.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.9.0";
+  const VERSION = "7.9.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -467,7 +468,10 @@
         clearAfterSend: true,
         __cwmChoice: true
       }));
-      oc.thread.shortcutButtons = [...userButtons, ...dynamicButtons];
+      const next = [...userButtons, ...dynamicButtons];
+      if (JSON.stringify(cur) !== JSON.stringify(next)) {
+        oc.thread.shortcutButtons = next;
+      }
     } catch (_) {}
   }
 
@@ -1932,11 +1936,11 @@
       playful:    { v: 7,  s: -3, fr: -3, sh: -2, tn: -3, en: 1 },
       relaxed:    { v: 4,  s: -6, fr: -4, sh: -3, tn: -7, fat: -2, bat: 2 },
       neutral:    { v: 0,  s: -1, fr: -1, tn: -1 },
-      flustered:  { v: 1,  s: 4,  sh: 10, tn: 6 },
-      hesitant:   { v: -3, s: 5,  sh: 7,  tn: 6,  ic: 6 },
-      conflicted: { v: -6, s: 7,  sh: 5,  tn: 8,  ic: 10, g: 3 },
-      awkward:    { v: -4, s: 5,  sh: 9,  tn: 5 },
-      guarded:    { v: -4, s: 4,  fr: 2,  tn: 6,  inh: 4 },
+      flustered:  { v: 1,  s: 2,  sh: 8,  tn: 3 },
+      hesitant:   { v: -2, s: 2,  sh: 5,  tn: 3,  ic: 2 },
+      conflicted: { v: -4, s: 4,  sh: 4,  tn: 5,  ic: 6, g: 2 },
+      awkward:    { v: -2, s: 2,  sh: 6,  tn: 2 },
+      guarded:    { v: -2, s: 2,  fr: 1,  tn: 2,  inh: 3 },
       tired:      { v: -4, s: 2,  en: -6, fat: 7, bat: -5 },
       tense:      { v: -7, s: 8,  fr: 7,  tn: 9,  bat: -3 },
       hurt:       { v: -14, s: 8, fr: -3, tn: 6,  g: 3, bat: -6 },
@@ -2065,25 +2069,27 @@
       }
     }
 
-    // Explicit hesitation / pulling back
+    // Explicit hesitation / pulling back (dampen if tone already applied conflict/tension this turn)
+    const hesScale = (facts.tone === "hesitant" || facts.tone === "conflicted") ? 0.5 : 1.0;
+    const hVal = (n) => Math.max(1, Math.round(n * hesScale));
     if (facts.hesitation === "mild") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 6);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 6);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 5);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 4);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(3));
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(3));
       f.intimacy.arousal = clamp(f.intimacy.arousal - 4);
     } else if (facts.hesitation === "strong") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 10);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 12);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 8);
-      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 5);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 8);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(8));
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(5));
+      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 4);
       f.intimacy.arousal = clamp(f.intimacy.arousal - 10);
       f.intimacy.desire = clamp(f.intimacy.desire - 5);
     } else if (facts.hesitation === "pulled_back") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 8);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 10);
-      f.taboo.guilt = applyDampedDelta(f.taboo.guilt, 4);
-      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 8);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 6);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 7);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(7));
+      f.taboo.guilt = applyDampedDelta(f.taboo.guilt, 3);
+      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 6);
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(4));
       f.intimacy.arousal = clamp(f.intimacy.arousal - 16);
       f.intimacy.desire = clamp(f.intimacy.desire - 9);
     }
@@ -2215,10 +2221,11 @@
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
     // Cross-stat psychodynamic coupling so all mood metrics breathe together organically
-    if (f.taboo.innerConflict >= 35 || f.taboo.guilt >= 30) {
-      f.phys.tension = applyDampedDelta(f.phys.tension, 3);
-      f.mood.stress = applyDampedDelta(f.mood.stress, 2);
-      if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -3, -100, 100);
+    const hasTensionEvent = !!(facts.intimacyLevel || facts.tabooMoment || facts.hesitation || facts.conflictShift === "escalated");
+    if (hasTensionEvent && (f.taboo.innerConflict >= 55 || f.taboo.guilt >= 45)) {
+      f.phys.tension = applyDampedDelta(f.phys.tension, 2);
+      f.mood.stress = applyDampedDelta(f.mood.stress, 1);
+      if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
     }
     if (f.phys.fatigue >= 65 || f.phys.energy <= 30) {
       f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
@@ -2590,8 +2597,8 @@
 
       const prompt = `Output ONLY valid minified SPARSE JSON: INCLUDE ONLY keys that actually changed in [NEW]. OMIT every unchanged, empty, or "none" field! (If only time passed, output {"timeAdvanceMins":2}.)
 RULES:
-- tone: pick the single best emotional shade of ${chName} in [NEW] (include subtle shifts like relaxed, flustered, hesitant, conflicted, guarded, tired).
-- hesitation: set "mild"|"strong"|"pulled_back" if ${chName} pauses, second-guesses, voices doubt, stiffens, or steps back from closeness/crossing a line.
+- tone: pick the single best emotional shade of ${chName} in [NEW]. Use "neutral"/"warm"/"relaxed"/"playful" for normal polite getting-to-know-you chat; use "guarded"/"awkward"/"hesitant"/"conflicted" ONLY for real discomfort, friction, or boundary tension.
+- hesitation: OMIT for normal politeness or personal space with strangers; set "mild"|"strong"|"pulled_back" ONLY if ${chName} actively pauses, doubts, or steps back from a flirtatious, physical, or emotionally charged advance.
 - intimacyLevel: omit for normal banter, awkwardness, or scolding; set "subtle"|"teasing"|"physical"|"intense" ONLY for genuine, willing flirtation or intimacy.
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
 - effort: set "moderate"|"high" ONLY for physically/mentally tiring activity in [NEW].
@@ -2994,9 +3001,11 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     const targets = oc.thread.messages.filter((m) => {
       if (!m || (m.author !== "system" && m.author !== "ai")) return false;
       const hf = Array.isArray(m.hiddenFrom) ? m.hiddenFrom : [];
-      if (hf.includes("ai") || hf.includes("user")) return false;
+      if (hf.includes("user")) return false;
       const txt = String(m.content || "").trim();
-      return txt.length >= 12 && !txt.startsWith("<details");
+      const withoutDetails = txt.replace(/<details[\s\S]*?<\/details>/gi, "").trim();
+      if (hf.includes("ai") && withoutDetails.length < 12) return false;
+      return withoutDetails.length >= 12;
     });
     if (!targets.length) return false;
 
@@ -3009,13 +3018,26 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
         const msg = targets[i];
         RUNTIME.busyText = `Translating opening ${i + 1}/${targets.length}…`;
         render(true);
-        const orig = String(msg.content || "").trim();
-        const res = await oc.generateText({
-          instruction: `Translate the following roleplay opening message into ${langName}.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the translated message with no preamble or commentary.\n\n${orig}`
-        });
-        const out = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
-        if (out.length >= 8 && out !== orig) {
-          msg.content = out;
+        const rawContent = String(msg.content || "").trim();
+        const detailsMatch = rawContent.match(/^(<details[\s\S]*?<\/details>\s*)/i);
+        const prefix = detailsMatch ? detailsMatch[1] : "";
+        const orig = (prefix ? rawContent.slice(prefix.length) : rawContent).trim();
+        if (orig.length < 12) continue;
+
+        let out = "";
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const res = await oc.generateText({
+            instruction: `Translate EVERY paragraph of the following roleplay opening message completely into ${langName}.\nDo NOT summarize, shorten, skip any paragraph, or drop trailing dialogue.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the full translated message with no preamble or commentary.\n\n${orig}`
+          });
+          const cand = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+          if (cand.length >= Math.max(8, Math.floor(orig.length * 0.45))) {
+            out = cand;
+            break;
+          }
+          if (!out && cand.length >= 8) out = cand;
+        }
+        if (out && out !== orig) {
+          msg.content = prefix + out;
           changed++;
         }
       }
@@ -3692,7 +3714,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
           <option value="empty">Leer lassen (später selbst pflegen)</option>
           <option value="gen">Aus Charakter-Profil vorschlagen</option>
         </select>
-        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Optionaler Hinweis falls Vorschläge gewünscht"/>
+        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Hinweis für Vorlieben (füllt Vorschläge automatisch aus)"/>
         <label class="cwm-row" style="gap:8px;font-size:12.5px;color:#dbe2ea;cursor:pointer;">
           <input type="checkbox" name="genOutfits" checked style="width:18px;height:18px;accent-color:#58a6ff;"/>
           <span>Outfits & Unterwäsche beim Start erstellen</span>
@@ -3818,7 +3840,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
       const cap = getVal("maxStartAllure");
       if (MAX_START_ALLURE_OPTIONS.includes(cap)) s.clothing.maxStartAllure = cap;
       s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
-      const genPreferences = getVal("prefMode") === "gen";
+      const genPreferences = getVal("prefMode") === "gen" || s.profile.kinkPrompt.length > 0;
       const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
       const wantTranslate = (s.meta.language === "de" || s.meta.language === "en") && canTranslateOpening();
       s.meta.onboarded = true;

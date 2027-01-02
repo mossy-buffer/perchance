@@ -10,11 +10,11 @@
       playful:    { v: 7,  s: -3, fr: -3, sh: -2, tn: -3, en: 1 },
       relaxed:    { v: 4,  s: -6, fr: -4, sh: -3, tn: -7, fat: -2, bat: 2 },
       neutral:    { v: 0,  s: -1, fr: -1, tn: -1 },
-      flustered:  { v: 1,  s: 4,  sh: 10, tn: 6 },
-      hesitant:   { v: -3, s: 5,  sh: 7,  tn: 6,  ic: 6 },
-      conflicted: { v: -6, s: 7,  sh: 5,  tn: 8,  ic: 10, g: 3 },
-      awkward:    { v: -4, s: 5,  sh: 9,  tn: 5 },
-      guarded:    { v: -4, s: 4,  fr: 2,  tn: 6,  inh: 4 },
+      flustered:  { v: 1,  s: 2,  sh: 8,  tn: 3 },
+      hesitant:   { v: -2, s: 2,  sh: 5,  tn: 3,  ic: 2 },
+      conflicted: { v: -4, s: 4,  sh: 4,  tn: 5,  ic: 6, g: 2 },
+      awkward:    { v: -2, s: 2,  sh: 6,  tn: 2 },
+      guarded:    { v: -2, s: 2,  fr: 1,  tn: 2,  inh: 3 },
       tired:      { v: -4, s: 2,  en: -6, fat: 7, bat: -5 },
       tense:      { v: -7, s: 8,  fr: 7,  tn: 9,  bat: -3 },
       hurt:       { v: -14, s: 8, fr: -3, tn: 6,  g: 3, bat: -6 },
@@ -143,25 +143,27 @@
       }
     }
 
-    // Explicit hesitation / pulling back
+    // Explicit hesitation / pulling back (dampen if tone already applied conflict/tension this turn)
+    const hesScale = (facts.tone === "hesitant" || facts.tone === "conflicted") ? 0.5 : 1.0;
+    const hVal = (n) => Math.max(1, Math.round(n * hesScale));
     if (facts.hesitation === "mild") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 6);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 6);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 5);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 4);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(3));
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(3));
       f.intimacy.arousal = clamp(f.intimacy.arousal - 4);
     } else if (facts.hesitation === "strong") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 10);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 12);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 8);
-      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 5);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 8);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(8));
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(5));
+      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 4);
       f.intimacy.arousal = clamp(f.intimacy.arousal - 10);
       f.intimacy.desire = clamp(f.intimacy.desire - 5);
     } else if (facts.hesitation === "pulled_back") {
-      f.mood.shyness = applyDampedDelta(f.mood.shyness, 8);
-      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, 10);
-      f.taboo.guilt = applyDampedDelta(f.taboo.guilt, 4);
-      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 8);
-      f.phys.tension = applyDampedDelta(f.phys.tension, 6);
+      f.mood.shyness = applyDampedDelta(f.mood.shyness, 7);
+      f.taboo.innerConflict = applyDampedDelta(f.taboo.innerConflict, hVal(7));
+      f.taboo.guilt = applyDampedDelta(f.taboo.guilt, 3);
+      f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 6);
+      f.phys.tension = applyDampedDelta(f.phys.tension, hVal(4));
       f.intimacy.arousal = clamp(f.intimacy.arousal - 16);
       f.intimacy.desire = clamp(f.intimacy.desire - 9);
     }
@@ -293,10 +295,11 @@
     else if (facts.trustEvent === "betrayal") { r.trust = applyDampedDelta(r.trust, -18); r.affection = applyDampedDelta(r.affection, -12); r.closeness = applyDampedDelta(r.closeness, -10); r.resentment = applyDampedDelta(r.resentment, 18); f.taboo.inhibition = applyDampedDelta(f.taboo.inhibition, 12); }
 
     // Cross-stat psychodynamic coupling so all mood metrics breathe together organically
-    if (f.taboo.innerConflict >= 35 || f.taboo.guilt >= 30) {
-      f.phys.tension = applyDampedDelta(f.phys.tension, 3);
-      f.mood.stress = applyDampedDelta(f.mood.stress, 2);
-      if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -3, -100, 100);
+    const hasTensionEvent = !!(facts.intimacyLevel || facts.tabooMoment || facts.hesitation || facts.conflictShift === "escalated");
+    if (hasTensionEvent && (f.taboo.innerConflict >= 55 || f.taboo.guilt >= 45)) {
+      f.phys.tension = applyDampedDelta(f.phys.tension, 2);
+      f.mood.stress = applyDampedDelta(f.mood.stress, 1);
+      if (f.mood.valence > -10) f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);
     }
     if (f.phys.fatigue >= 65 || f.phys.energy <= 30) {
       f.mood.valence = applyDampedDelta(f.mood.valence, -2, -100, 100);

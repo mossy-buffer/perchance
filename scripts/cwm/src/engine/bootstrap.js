@@ -335,9 +335,11 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
     const targets = oc.thread.messages.filter((m) => {
       if (!m || (m.author !== "system" && m.author !== "ai")) return false;
       const hf = Array.isArray(m.hiddenFrom) ? m.hiddenFrom : [];
-      if (hf.includes("ai") || hf.includes("user")) return false;
+      if (hf.includes("user")) return false;
       const txt = String(m.content || "").trim();
-      return txt.length >= 12 && !txt.startsWith("<details");
+      const withoutDetails = txt.replace(/<details[\s\S]*?<\/details>/gi, "").trim();
+      if (hf.includes("ai") && withoutDetails.length < 12) return false;
+      return withoutDetails.length >= 12;
     });
     if (!targets.length) return false;
 
@@ -350,13 +352,26 @@ JSON: {"experienceLevel":"inexperienced|moderate|experienced","roleDynamics":{"o
         const msg = targets[i];
         RUNTIME.busyText = `Translating opening ${i + 1}/${targets.length}…`;
         render(true);
-        const orig = String(msg.content || "").trim();
-        const res = await oc.generateText({
-          instruction: `Translate the following roleplay opening message into ${langName}.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the translated message with no preamble or commentary.\n\n${orig}`
-        });
-        const out = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
-        if (out.length >= 8 && out !== orig) {
-          msg.content = out;
+        const rawContent = String(msg.content || "").trim();
+        const detailsMatch = rawContent.match(/^(<details[\s\S]*?<\/details>\s*)/i);
+        const prefix = detailsMatch ? detailsMatch[1] : "";
+        const orig = (prefix ? rawContent.slice(prefix.length) : rawContent).trim();
+        if (orig.length < 12) continue;
+
+        let out = "";
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const res = await oc.generateText({
+            instruction: `Translate EVERY paragraph of the following roleplay opening message completely into ${langName}.\nDo NOT summarize, shorten, skip any paragraph, or drop trailing dialogue.\nKeep the exact tone, pacing, character voice, names, line breaks, and markdown (*action* and "dialogue").\nIf it is already written in ${targetLang === "de" ? "German" : "English"}, return it unchanged.\nOutput ONLY the full translated message with no preamble or commentary.\n\n${orig}`
+          });
+          const cand = String(typeof res === "string" ? res : (res?.text || res?.generatedText || "")).trim();
+          if (cand.length >= Math.max(8, Math.floor(orig.length * 0.45))) {
+            out = cand;
+            break;
+          }
+          if (!out && cand.length >= 8) out = cand;
+        }
+        if (out && out !== orig) {
+          msg.content = prefix + out;
           changed++;
         }
       }

@@ -129,8 +129,8 @@
 
       const prompt = `Output ONLY valid minified SPARSE JSON: INCLUDE ONLY keys that actually changed in [NEW]. OMIT every unchanged, empty, or "none" field! (If only time passed, output {"timeAdvanceMins":2}.)
 RULES:
-- tone: pick the single best emotional shade of ${chName} in [NEW] (include subtle shifts like relaxed, flustered, hesitant, conflicted, guarded, tired).
-- hesitation: set "mild"|"strong"|"pulled_back" if ${chName} pauses, second-guesses, voices doubt, stiffens, or steps back from closeness/crossing a line.
+- tone: pick the single best emotional shade of ${chName} in [NEW]. Use "neutral"/"warm"/"relaxed"/"playful" for normal polite getting-to-know-you chat; use "guarded"/"awkward"/"hesitant"/"conflicted" ONLY for real discomfort, friction, or boundary tension.
+- hesitation: OMIT for normal politeness or personal space with strangers; set "mild"|"strong"|"pulled_back" ONLY if ${chName} actively pauses, doubts, or steps back from a flirtatious, physical, or emotionally charged advance.
 - intimacyLevel: omit for normal banter, awkwardness, or scolding; set "subtle"|"teasing"|"physical"|"intense" ONLY for genuine, willing flirtation or intimacy.
 - tabooMoment: set "mild"|"strong" ONLY if a familial/forbidden boundary is brushed/crossed or there is active risk of getting caught.
 - effort: set "moderate"|"high" ONLY for physically/mentally tiring activity in [NEW].

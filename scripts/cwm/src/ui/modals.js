@@ -41,7 +41,7 @@
           <option value="empty">Leer lassen (später selbst pflegen)</option>
           <option value="gen">Aus Charakter-Profil vorschlagen</option>
         </select>
-        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Optionaler Hinweis falls Vorschläge gewünscht"/>
+        <input class="cwm-in" name="kinkPrompt" value="${escapeHtml(state.profile.kinkPrompt)}" placeholder="Hinweis für Vorlieben (füllt Vorschläge automatisch aus)"/>
         <label class="cwm-row" style="gap:8px;font-size:12.5px;color:#dbe2ea;cursor:pointer;">
           <input type="checkbox" name="genOutfits" checked style="width:18px;height:18px;accent-color:#58a6ff;"/>
           <span>Outfits & Unterwäsche beim Start erstellen</span>
@@ -167,7 +167,7 @@
       const cap = getVal("maxStartAllure");
       if (MAX_START_ALLURE_OPTIONS.includes(cap)) s.clothing.maxStartAllure = cap;
       s.profile.kinkPrompt = getVal("kinkPrompt").trim().slice(0, 200);
-      const genPreferences = getVal("prefMode") === "gen";
+      const genPreferences = getVal("prefMode") === "gen" || s.profile.kinkPrompt.length > 0;
       const genOutfits = !!modalEl.querySelector('[name="genOutfits"]')?.checked;
       const wantTranslate = (s.meta.language === "de" || s.meta.language === "en") && canTranslateOpening();
       s.meta.onboarded = true;
