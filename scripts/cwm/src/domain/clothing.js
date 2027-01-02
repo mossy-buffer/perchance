@@ -208,7 +208,8 @@
     const mat = (!isStr ? String(rawItem?.mat || rawItem?.material || "") : "").replace(/[()]/g, "").replace(/,\s*/g, " ").trim();
     let rawVisual = (!isStr ? String(rawItem?.visual || rawItem?.v || "") : "").replace(/[()]/g, "").trim();
     const layer = String(!isStr && rawItem?.layer ? rawItem.layer : defaultLayer).toLowerCase() === "underwear" ? "underwear" : "outer";
-    const ctx = styleContext || "";
+    const ctx = String(styleContext || "")
+      .replace(/\b(?:later|eventually|gradually\s+adds|only\s+after|never\s+wears?|dislikes?|avoids?)[^.!?\n]*/gi, " ");
 
     baseName = baseName.replace(/\bmicro-?mini(\s+skirt)?\b/gi, "short mini skirt");
     rawVisual = rawVisual.replace(/\bmicro-?mini(\s+skirt)?\b/gi, "short tight mini skirt");
@@ -279,7 +280,13 @@
       items: deepClone(outerItems)
     };
     const idx = state.clothing.wardrobe.findIndex((w) => w.name.toLowerCase() === name.toLowerCase());
-    if (idx >= 0) { snap.id = state.clothing.wardrobe[idx].id; state.clothing.wardrobe[idx] = snap; }
+    if (idx >= 0) {
+      const prev = state.clothing.wardrobe[idx];
+      snap.id = prev.id;
+      if (prev.reaction) snap.reaction = prev.reaction;
+      if (prev.reactionNote) snap.reactionNote = prev.reactionNote;
+      state.clothing.wardrobe[idx] = snap;
+    }
     else state.clothing.wardrobe.unshift(snap);
     if (!silent) showToast(`Saved "${name}" to wardrobe.`, "success");
   }

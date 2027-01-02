@@ -1,5 +1,22 @@
   function cleanJsonFragment(fragment) {
-    return fragment.replace(/:\s*\+(\d)/g, ": $1").replace(/,\s*([}\]])/g, "$1");
+    let out = "", inStr = false, esc = false;
+    for (let i = 0; i < fragment.length; i++) {
+      const c = fragment[i];
+      if (esc) { out += c; esc = false; continue; }
+      if (c === "\\") { out += c; if (inStr) esc = true; continue; }
+      if (c === "\"") { inStr = !inStr; out += c; continue; }
+      if (!inStr && c === "+") {
+        const prev = out.trimEnd().slice(-1);
+        if (prev === ":" && /\d/.test(fragment[i + 1] || "")) continue;
+      }
+      if (!inStr && c === ",") {
+        let j = i + 1;
+        while (j < fragment.length && /\s/.test(fragment[j])) j++;
+        if (fragment[j] === "}" || fragment[j] === "]") continue;
+      }
+      out += c;
+    }
+    return out;
   }
 
   function balanceAndParseJson(fragment) {

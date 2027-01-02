@@ -38,15 +38,14 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.14.0 (P0 + P1 Audit Fixes)
- * - P0: Fixed removeLayerItems underwear allure shock; added full meta.*Turn lifecycle & migration
- * - P1: Strict thread-first getCharField; updated Leak-Guard regex; centralized isGermanActive();
- *   cleanup of stale [Off-screen event:]/[System Outfit/Underwear Update:] messages;
- *   in-flight analyzer cancel check on delete/reroll; layer in clothingUpdates schema;
- *   Focus p:2 priority, session expiry, Intimacy trigger guard, no global oc.character write fallback;
- *   stale outfit.name allure fix & damped negative spiral; Unknown excluded from sameRoom;
- *   guarded runBootstrapCore overwrites; deferred reminderMessage sync while typing
- * - Keeps all v7.13.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.15.0 (P2 + P3 Audit Fixes)
+ * - P2: String-safe cleanJsonFragment; idempotent applyAfterglow; midnight-wrap getDueScheduleItem;
+ *   chronological nextSch sorting + mark done; preserve "Rested" mood & clean applyDampedDelta;
+ *   preserve wardrobe reaction/reactionNote on overwrite; strip future/disliked clauses in normalizeGeneratedItem;
+ *   high-priority retention in updateRollingSummary; lastNpcEventTurn replacing modulo % 6;
+ *   metaSnap in snapshots & shared sanitizeState() on JSON import
+ * - P3: Removed dead openSections.image; updated Elena character.md refs & base reminder
+ * - Keeps all v7.14.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

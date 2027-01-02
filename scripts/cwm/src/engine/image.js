@@ -78,7 +78,6 @@
     }
     RUNTIME.isGeneratingImage = true;
     RUNTIME.lastImagePrompt = prompt;
-    RUNTIME.openSections.image = true;
     render(false);
     try {
       const opts = { prompt };

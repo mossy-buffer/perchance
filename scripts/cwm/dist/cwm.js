@@ -1,19 +1,18 @@
 /**
- * Perchance Character & World Manager 7.14.0 (P0 + P1 Audit Fixes)
- * - P0: Fixed removeLayerItems underwear allure shock; added full meta.*Turn lifecycle & migration
- * - P1: Strict thread-first getCharField; updated Leak-Guard regex; centralized isGermanActive();
- *   cleanup of stale [Off-screen event:]/[System Outfit/Underwear Update:] messages;
- *   in-flight analyzer cancel check on delete/reroll; layer in clothingUpdates schema;
- *   Focus p:2 priority, session expiry, Intimacy trigger guard, no global oc.character write fallback;
- *   stale outfit.name allure fix & damped negative spiral; Unknown excluded from sameRoom;
- *   guarded runBootstrapCore overwrites; deferred reminderMessage sync while typing
- * - Keeps all v7.13.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.15.0 (P2 + P3 Audit Fixes)
+ * - P2: String-safe cleanJsonFragment; idempotent applyAfterglow; midnight-wrap getDueScheduleItem;
+ *   chronological nextSch sorting + mark done; preserve "Rested" mood & clean applyDampedDelta;
+ *   preserve wardrobe reaction/reactionNote on overwrite; strip future/disliked clauses in normalizeGeneratedItem;
+ *   high-priority retention in updateRollingSummary; lastNpcEventTurn replacing modulo % 6;
+ *   metaSnap in snapshots & shared sanitizeState() on JSON import
+ * - P3: Removed dead openSections.image; updated Elena character.md refs & base reminder
+ * - Keeps all v7.14.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.14.0";
+  const VERSION = "7.15.0";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -124,6 +123,7 @@
       threadsTurn: 0,
       sceneFocusTurn: 0,
       sessionTurn: 0,
+      lastNpcEventTurn: 0,
       lastMsgSig: "",
       lastSummaryTurn: 0,
       originalReminder: "",
@@ -498,21 +498,7 @@
   }
 
   // === core/state.js ===
-  function getState() {
-    if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
-    if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
-    const existing = oc.thread.customData.cwm7;
-    if (
-      existing && typeof existing === "object" &&
-      existing.version === VERSION &&
-      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
-      existing.clothing && existing.world && existing.profile?.intimacy &&
-      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
-      LANGUAGES.includes(existing.meta.language)
-    ) {
-      return existing;
-    }
-    const m = deepMerge(existing || {}, SCHEMA_DEFAULTS);
+  function sanitizeState(m, rawMeta) {
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
@@ -546,18 +532,36 @@
     if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
       m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
     }
-    const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     const tc = Number(m.meta.turnCounter) || 0;
-    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn"]) {
-      if (!Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
+    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn", "lastNpcEventTurn"]) {
+      if (rawMeta?.[tk] === undefined || !Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
     }
     m.version = VERSION;
+    return m;
+  }
+
+  function getState() {
+    if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
+    if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
+    const existing = oc.thread.customData.cwm7;
+    if (
+      existing && typeof existing === "object" &&
+      existing.version === VERSION &&
+      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
+      existing.clothing && existing.world && existing.profile?.intimacy &&
+      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
+      LANGUAGES.includes(existing.meta.language)
+    ) {
+      return existing;
+    }
+    const m = sanitizeState(deepMerge(existing || {}, SCHEMA_DEFAULTS), existing?.meta);
     oc.thread.customData.cwm7 = m;
     return m;
   }
 
   function captureSnapshotPayload(state) {
+    const meta = state.meta || {};
     return {
       fast: deepClone(state.fast),
       slow: deepClone(state.slow),
@@ -568,6 +572,17 @@
         items: deepClone(state.clothing.items),
         activeUnderwearName: state.clothing.activeUnderwearName,
         lastUnderwearId: state.clothing.lastUnderwearId
+      },
+      metaSnap: {
+        turnCounter: Number(meta.turnCounter) || 0,
+        decayCarry: deepClone(meta.decayCarry || {}),
+        stagePending: deepClone(meta.stagePending || { target: "", streak: 0 }),
+        goalTurn: Number(meta.goalTurn) || 0,
+        activityTurn: Number(meta.activityTurn) || 0,
+        threadsTurn: Number(meta.threadsTurn) || 0,
+        sceneFocusTurn: Number(meta.sceneFocusTurn) || 0,
+        sessionTurn: Number(meta.sessionTurn) || 0,
+        lastNpcEventTurn: Number(meta.lastNpcEventTurn) || 0
       }
     };
   }
@@ -582,6 +597,18 @@
       state.clothing.items = deepClone(payload.activeClothing.items);
       state.clothing.activeUnderwearName = payload.activeClothing.activeUnderwearName || "";
       state.clothing.lastUnderwearId = payload.activeClothing.lastUnderwearId || "";
+    }
+    if (payload.metaSnap && state.meta) {
+      const ms = payload.metaSnap;
+      state.meta.turnCounter = Number(ms.turnCounter) || 0;
+      state.meta.decayCarry = deepClone(ms.decayCarry || {});
+      state.meta.stagePending = deepClone(ms.stagePending || { target: "", streak: 0 });
+      state.meta.goalTurn = Number(ms.goalTurn) || 0;
+      state.meta.activityTurn = Number(ms.activityTurn) || 0;
+      state.meta.threadsTurn = Number(ms.threadsTurn) || 0;
+      state.meta.sceneFocusTurn = Number(ms.sceneFocusTurn) || 0;
+      state.meta.sessionTurn = Number(ms.sessionTurn) || 0;
+      state.meta.lastNpcEventTurn = Number(ms.lastNpcEventTurn) || 0;
     }
   }
 
@@ -698,7 +725,24 @@
 
   // === core/json.js ===
   function cleanJsonFragment(fragment) {
-    return fragment.replace(/:\s*\+(\d)/g, ": $1").replace(/,\s*([}\]])/g, "$1");
+    let out = "", inStr = false, esc = false;
+    for (let i = 0; i < fragment.length; i++) {
+      const c = fragment[i];
+      if (esc) { out += c; esc = false; continue; }
+      if (c === "\\") { out += c; if (inStr) esc = true; continue; }
+      if (c === "\"") { inStr = !inStr; out += c; continue; }
+      if (!inStr && c === "+") {
+        const prev = out.trimEnd().slice(-1);
+        if (prev === ":" && /\d/.test(fragment[i + 1] || "")) continue;
+      }
+      if (!inStr && c === ",") {
+        let j = i + 1;
+        while (j < fragment.length && /\s/.test(fragment[j])) j++;
+        if (fragment[j] === "}" || fragment[j] === "]") continue;
+      }
+      out += c;
+    }
+    return out;
   }
 
   function balanceAndParseJson(fragment) {
@@ -990,7 +1034,8 @@
     const mat = (!isStr ? String(rawItem?.mat || rawItem?.material || "") : "").replace(/[()]/g, "").replace(/,\s*/g, " ").trim();
     let rawVisual = (!isStr ? String(rawItem?.visual || rawItem?.v || "") : "").replace(/[()]/g, "").trim();
     const layer = String(!isStr && rawItem?.layer ? rawItem.layer : defaultLayer).toLowerCase() === "underwear" ? "underwear" : "outer";
-    const ctx = styleContext || "";
+    const ctx = String(styleContext || "")
+      .replace(/\b(?:later|eventually|gradually\s+adds|only\s+after|never\s+wears?|dislikes?|avoids?)[^.!?\n]*/gi, " ");
 
     baseName = baseName.replace(/\bmicro-?mini(\s+skirt)?\b/gi, "short mini skirt");
     rawVisual = rawVisual.replace(/\bmicro-?mini(\s+skirt)?\b/gi, "short tight mini skirt");
@@ -1061,7 +1106,13 @@
       items: deepClone(outerItems)
     };
     const idx = state.clothing.wardrobe.findIndex((w) => w.name.toLowerCase() === name.toLowerCase());
-    if (idx >= 0) { snap.id = state.clothing.wardrobe[idx].id; state.clothing.wardrobe[idx] = snap; }
+    if (idx >= 0) {
+      const prev = state.clothing.wardrobe[idx];
+      snap.id = prev.id;
+      if (prev.reaction) snap.reaction = prev.reaction;
+      if (prev.reactionNote) snap.reactionNote = prev.reactionNote;
+      state.clothing.wardrobe[idx] = snap;
+    }
     else state.clothing.wardrobe.unshift(snap);
     if (!silent) showToast(`Saved "${name}" to wardrobe.`, "success");
   }
@@ -1327,6 +1378,7 @@
 
   function applyAfterglow(state) {
     const f = state.fast, r = state.slow.relationship, pi = state.profile.intimacy;
+    if (f.mood.primary === "Afterglow" || f.mood.primary === "Conflicted Afterglow") return;
     const extreme = pi.hasSeenUser && computeSizeTier(pi) === "extreme";
     const highTaboo = pi.tabooLevel === "high";
     const modTaboo = pi.tabooLevel === "moderate";
@@ -1394,7 +1446,10 @@
       const m = String(s.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
       if (!m) continue;
       const t = Number(m[1]) * 60 + Number(m[2]);
-      if ((t - now) <= 10 && (t - now) >= -25) return s;
+      let diff = t - now;
+      if (diff < -720) diff += 1440;
+      else if (diff > 720) diff -= 1440;
+      if (diff <= 10 && diff >= -25) return s;
     }
     return null;
   }
@@ -1408,7 +1463,7 @@
     const headRoom = d > 0 ? Math.max(0, max - c) / span : Math.max(0, c - min) / span;
     const mult = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, headRoom)));
     const rawStep = d * mult;
-    const step = d > 0 ? Math.max(1, Math.round(rawStep)) : Math.min(-1, Math.round(rawStep));
+    const step = Math.round(rawStep);
     return clamp(c + step, min, max);
   }
 
@@ -1520,6 +1575,7 @@
   function derivePrimaryMood(state, explicitTone = "", hesitation = "") {
     const f = state.fast, m = f.mood, tb = f.taboo, ph = f.phys;
     if (m.primary === "Afterglow" || m.primary === "Conflicted Afterglow") return m.primary;
+    if (m.primary === "Rested" && !explicitTone) return m.primary;
     if (explicitTone === "hurt" || m.valence <= -45) return "Hurt";
     if (explicitTone === "hostile" || m.frustration >= 70) return "Angry";
     if (tb.guilt >= 45) return "Guilty";
@@ -2587,7 +2643,9 @@
     const importantEvents = state.memory.events.filter((e) => e && e.priority !== "low");
     const highEvents = importantEvents.filter((e) => e.priority === "high");
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
-    const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
+    const highPicked = highEvents.slice(-8);
+    const normalCap = Math.max(0, 22 - highPicked.length);
+    const sourceEvents = [...highPicked, ...normalEvents.slice(-normalCap)];
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
     const useGerman = isGermanActive(state);
     try {
@@ -2608,7 +2666,8 @@
     if (!state.world.npcs.length) { if (manual) showToast("Add an NPC first.", "error"); return; }
     const hour = Number(state.world.time.hour);
     const isDeepNight = Number.isFinite(hour) && hour >= 1 && hour < 6;
-    if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || state.meta.turnCounter % 6 !== 0)) return;
+    const turnsSinceNpc = (Number(state.meta.turnCounter) || 0) - (Number(state.meta.lastNpcEventTurn) || 0);
+    if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || turnsSinceNpc < 6)) return;
     try {
       const useGerman = isGermanActive(state);
       const npcStr = state.world.npcs.map((n) => `${n.name} (${n.relation}, at ${n.location}, ${n.status})`).join("; ");
@@ -2616,6 +2675,7 @@
       const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}) in ${useGerman ? "natural German" : "natural English"}.${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
       if (p?.event) {
         state.world.pendingNpcEvent = String(p.event).trim().slice(0, 160);
+        state.meta.lastNpcEventTurn = Number(state.meta.turnCounter) || 0;
         if (p.npcName && p.newStatus) {
           const hit = smartFind(state.world.npcs, p.npcName);
           if (hit) hit.status = String(p.newStatus).slice(0, 60);
@@ -2799,16 +2859,20 @@ Allowed keys (omit unchanged!):
         modeLabel = "next morning";
       } else if (skipMode === "nextSch") {
         const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
-        const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
-          if (sc.status !== "pending") return false;
+        const candidates = (state.fast.agenda.schedule || []).map((sc) => {
+          if (sc.status !== "pending") return null;
           const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
-          return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
-        });
+          if (!m) return null;
+          let diff = (Number(m[1]) * 60 + Number(m[2])) - nowM;
+          if (diff <= 0) diff += 1440;
+          return { sc, diff };
+        }).filter(Boolean).sort((a, b) => a.diff - b.diff);
+        const nextPick = candidates[0] || null;
         let mins = 60;
-        if (nextSch) {
-          const m = String(nextSch.time).trim().match(/^(\d{1,2}):(\d{2})$/);
-          mins = clamp((Number(m[1]) * 60 + Number(m[2])) - nowM, 10, 720);
-          modeLabel = `until ${nextSch.time} (${nextSch.title})`;
+        if (nextPick) {
+          mins = clamp(nextPick.diff, 10, 720);
+          modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
+          nextPick.sc.status = "done";
         } else {
           modeLabel = "+60m";
         }
@@ -3712,7 +3776,6 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     }
     RUNTIME.isGeneratingImage = true;
     RUNTIME.lastImagePrompt = prompt;
-    RUNTIME.openSections.image = true;
     render(false);
     try {
       const opts = { prompt };
@@ -3896,11 +3959,14 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     const { type, id } = RUNTIME.modal;
     if (type === "timeskip") {
       const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
-      const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
-        if (sc.status !== "pending") return false;
+      const nextSch = (state.fast.agenda.schedule || []).map((sc) => {
+        if (sc.status !== "pending") return null;
         const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
-        return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
-      });
+        if (!m) return null;
+        let diff = (Number(m[1]) * 60 + Number(m[2])) - nowM;
+        if (diff <= 0) diff += 1440;
+        return { sc, diff };
+      }).filter(Boolean).sort((a, b) => a.diff - b.diff)[0]?.sc || null;
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="timeskip">
         <div class="cwm-title">Zeitsprung & Übergang</div>
         <div class="cwm-muted">Dreht die Uhr weiter, aktualisiert Müdigkeit/Stimmung und schreibt automatisch eine kurze Zwischenstory in den Chat.</div>
@@ -4111,7 +4177,7 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
     } else if (t === "import") {
       const parsed = extractJson(getVal("json"), false);
       if (!parsed) return showToast("Invalid JSON.", "error");
-      saveState(deepMerge(parsed, SCHEMA_DEFAULTS), false);
+      saveState(sanitizeState(deepMerge(parsed, SCHEMA_DEFAULTS), parsed.meta), false);
     } else if (t === "wdEdit" || t === "uwEdit") {
       const isUw = t === "uwEdit";
       const nm = getVal("name").trim().slice(0, 70);

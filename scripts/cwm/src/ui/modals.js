@@ -12,11 +12,14 @@
     const { type, id } = RUNTIME.modal;
     if (type === "timeskip") {
       const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
-      const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
-        if (sc.status !== "pending") return false;
+      const nextSch = (state.fast.agenda.schedule || []).map((sc) => {
+        if (sc.status !== "pending") return null;
         const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
-        return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
-      });
+        if (!m) return null;
+        let diff = (Number(m[1]) * 60 + Number(m[2])) - nowM;
+        if (diff <= 0) diff += 1440;
+        return { sc, diff };
+      }).filter(Boolean).sort((a, b) => a.diff - b.diff)[0]?.sc || null;
       return `<div class="cwm-modal-bg" data-act="bg"><div class="cwm-modal" data-modal-form="timeskip">
         <div class="cwm-title">Zeitsprung & Übergang</div>
         <div class="cwm-muted">Dreht die Uhr weiter, aktualisiert Müdigkeit/Stimmung und schreibt automatisch eine kurze Zwischenstory in den Chat.</div>
@@ -227,7 +230,7 @@
     } else if (t === "import") {
       const parsed = extractJson(getVal("json"), false);
       if (!parsed) return showToast("Invalid JSON.", "error");
-      saveState(deepMerge(parsed, SCHEMA_DEFAULTS), false);
+      saveState(sanitizeState(deepMerge(parsed, SCHEMA_DEFAULTS), parsed.meta), false);
     } else if (t === "wdEdit" || t === "uwEdit") {
       const isUw = t === "uwEdit";
       const nm = getVal("name").trim().slice(0, 70);

@@ -6,7 +6,7 @@
     const headRoom = d > 0 ? Math.max(0, max - c) / span : Math.max(0, c - min) / span;
     const mult = 0.35 + 0.65 * Math.sqrt(Math.max(0, Math.min(1, headRoom)));
     const rawStep = d * mult;
-    const step = d > 0 ? Math.max(1, Math.round(rawStep)) : Math.min(-1, Math.round(rawStep));
+    const step = Math.round(rawStep);
     return clamp(c + step, min, max);
   }
 
@@ -118,6 +118,7 @@
   function derivePrimaryMood(state, explicitTone = "", hesitation = "") {
     const f = state.fast, m = f.mood, tb = f.taboo, ph = f.phys;
     if (m.primary === "Afterglow" || m.primary === "Conflicted Afterglow") return m.primary;
+    if (m.primary === "Rested" && !explicitTone) return m.primary;
     if (explicitTone === "hurt" || m.valence <= -45) return "Hurt";
     if (explicitTone === "hostile" || m.frustration >= 70) return "Angry";
     if (tb.guilt >= 45) return "Guilty";

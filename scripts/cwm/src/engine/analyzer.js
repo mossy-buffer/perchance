@@ -15,7 +15,9 @@
     const importantEvents = state.memory.events.filter((e) => e && e.priority !== "low");
     const highEvents = importantEvents.filter((e) => e.priority === "high");
     const normalEvents = importantEvents.filter((e) => e.priority !== "high");
-    const sourceEvents = [...highEvents.slice(-8), ...normalEvents.slice(-16)].slice(-22);
+    const highPicked = highEvents.slice(-8);
+    const normalCap = Math.max(0, 22 - highPicked.length);
+    const sourceEvents = [...highPicked, ...normalEvents.slice(-normalCap)];
     if (sourceEvents.length < (force ? 3 : 8)) { if (force) showToast("Not enough events yet.", "info"); return; }
     const useGerman = isGermanActive(state);
     try {
@@ -36,7 +38,8 @@
     if (!state.world.npcs.length) { if (manual) showToast("Add an NPC first.", "error"); return; }
     const hour = Number(state.world.time.hour);
     const isDeepNight = Number.isFinite(hour) && hour >= 1 && hour < 6;
-    if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || state.meta.turnCounter % 6 !== 0)) return;
+    const turnsSinceNpc = (Number(state.meta.turnCounter) || 0) - (Number(state.meta.lastNpcEventTurn) || 0);
+    if (!manual && (!state.meta.options.autoNpcEvents || isDeepNight || state.fast.intimacy.arousal >= 45 || turnsSinceNpc < 6)) return;
     try {
       const useGerman = isGermanActive(state);
       const npcStr = state.world.npcs.map((n) => `${n.name} (${n.relation}, at ${n.location}, ${n.status})`).join("; ");
@@ -44,6 +47,7 @@
       const { data: p } = await generateJson(`Output ONLY JSON. Generate 1 brief grounded off-screen NPC event right now (${formatTime(state.world.time)}) in ${useGerman ? "natural German" : "natural English"}.${sceneHint} NPCs: ${npcStr}. JSON: {"npcName":"","event":"1 short sentence","newStatus":""}`, false);
       if (p?.event) {
         state.world.pendingNpcEvent = String(p.event).trim().slice(0, 160);
+        state.meta.lastNpcEventTurn = Number(state.meta.turnCounter) || 0;
         if (p.npcName && p.newStatus) {
           const hit = smartFind(state.world.npcs, p.npcName);
           if (hit) hit.status = String(p.newStatus).slice(0, 60);
@@ -227,16 +231,20 @@ Allowed keys (omit unchanged!):
         modeLabel = "next morning";
       } else if (skipMode === "nextSch") {
         const nowM = (Number(state.world.time.hour) || 0) * 60 + (Number(state.world.time.minute) || 0);
-        const nextSch = (state.fast.agenda.schedule || []).find((sc) => {
-          if (sc.status !== "pending") return false;
+        const candidates = (state.fast.agenda.schedule || []).map((sc) => {
+          if (sc.status !== "pending") return null;
           const m = String(sc.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
-          return m && (Number(m[1]) * 60 + Number(m[2]) > nowM);
-        });
+          if (!m) return null;
+          let diff = (Number(m[1]) * 60 + Number(m[2])) - nowM;
+          if (diff <= 0) diff += 1440;
+          return { sc, diff };
+        }).filter(Boolean).sort((a, b) => a.diff - b.diff);
+        const nextPick = candidates[0] || null;
         let mins = 60;
-        if (nextSch) {
-          const m = String(nextSch.time).trim().match(/^(\d{1,2}):(\d{2})$/);
-          mins = clamp((Number(m[1]) * 60 + Number(m[2])) - nowM, 10, 720);
-          modeLabel = `until ${nextSch.time} (${nextSch.title})`;
+        if (nextPick) {
+          mins = clamp(nextPick.diff, 10, 720);
+          modeLabel = `until ${nextPick.sc.time} (${nextPick.sc.title})`;
+          nextPick.sc.status = "done";
         } else {
           modeLabel = "+60m";
         }

@@ -123,6 +123,7 @@
 
   function applyAfterglow(state) {
     const f = state.fast, r = state.slow.relationship, pi = state.profile.intimacy;
+    if (f.mood.primary === "Afterglow" || f.mood.primary === "Conflicted Afterglow") return;
     const extreme = pi.hasSeenUser && computeSizeTier(pi) === "extreme";
     const highTaboo = pi.tabooLevel === "high";
     const modTaboo = pi.tabooLevel === "moderate";
@@ -190,7 +191,10 @@
       const m = String(s.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
       if (!m) continue;
       const t = Number(m[1]) * 60 + Number(m[2]);
-      if ((t - now) <= 10 && (t - now) >= -25) return s;
+      let diff = t - now;
+      if (diff < -720) diff += 1440;
+      else if (diff > 720) diff -= 1440;
+      if (diff <= 10 && diff >= -25) return s;
     }
     return null;
   }

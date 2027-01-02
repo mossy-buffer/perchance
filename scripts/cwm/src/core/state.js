@@ -1,18 +1,4 @@
-  function getState() {
-    if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
-    if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
-    const existing = oc.thread.customData.cwm7;
-    if (
-      existing && typeof existing === "object" &&
-      existing.version === VERSION &&
-      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
-      existing.clothing && existing.world && existing.profile?.intimacy &&
-      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
-      LANGUAGES.includes(existing.meta.language)
-    ) {
-      return existing;
-    }
-    const m = deepMerge(existing || {}, SCHEMA_DEFAULTS);
+  function sanitizeState(m, rawMeta) {
     m.clothing.styleProfile = flattenStyleProfile(m.clothing.styleProfile);
     if (!Array.isArray(m.clothing.dislikes)) m.clothing.dislikes = [];
     if (!Array.isArray(m.clothing.lastPlan)) m.clothing.lastPlan = [];
@@ -46,18 +32,36 @@
     if (!Number.isFinite(Number(m.slow.relationship.physicalAttraction))) {
       m.slow.relationship.physicalAttraction = clamp(Number(m.slow.relationship.attraction) || 0, 0, 100);
     }
-    const rawMeta = existing?.meta;
     if (m.meta.bootstrapped && (rawMeta?.onboarded === undefined)) m.meta.onboarded = true;
     const tc = Number(m.meta.turnCounter) || 0;
-    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn"]) {
-      if (!Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
+    for (const tk of ["goalTurn", "activityTurn", "threadsTurn", "sceneFocusTurn", "sessionTurn", "lastNpcEventTurn"]) {
+      if (rawMeta?.[tk] === undefined || !Number.isFinite(Number(m.meta[tk]))) m.meta[tk] = tc;
     }
     m.version = VERSION;
+    return m;
+  }
+
+  function getState() {
+    if (typeof oc === "undefined" || !oc.thread) return deepClone(SCHEMA_DEFAULTS);
+    if (!oc.thread.customData || typeof oc.thread.customData !== "object") oc.thread.customData = {};
+    const existing = oc.thread.customData.cwm7;
+    if (
+      existing && typeof existing === "object" &&
+      existing.version === VERSION &&
+      existing.meta && existing.slow?.relationship && existing.fast?.mood &&
+      existing.clothing && existing.world && existing.profile?.intimacy &&
+      Number.isFinite(Number(existing.slow.relationship.physicalAttraction)) &&
+      LANGUAGES.includes(existing.meta.language)
+    ) {
+      return existing;
+    }
+    const m = sanitizeState(deepMerge(existing || {}, SCHEMA_DEFAULTS), existing?.meta);
     oc.thread.customData.cwm7 = m;
     return m;
   }
 
   function captureSnapshotPayload(state) {
+    const meta = state.meta || {};
     return {
       fast: deepClone(state.fast),
       slow: deepClone(state.slow),
@@ -68,6 +72,17 @@
         items: deepClone(state.clothing.items),
         activeUnderwearName: state.clothing.activeUnderwearName,
         lastUnderwearId: state.clothing.lastUnderwearId
+      },
+      metaSnap: {
+        turnCounter: Number(meta.turnCounter) || 0,
+        decayCarry: deepClone(meta.decayCarry || {}),
+        stagePending: deepClone(meta.stagePending || { target: "", streak: 0 }),
+        goalTurn: Number(meta.goalTurn) || 0,
+        activityTurn: Number(meta.activityTurn) || 0,
+        threadsTurn: Number(meta.threadsTurn) || 0,
+        sceneFocusTurn: Number(meta.sceneFocusTurn) || 0,
+        sessionTurn: Number(meta.sessionTurn) || 0,
+        lastNpcEventTurn: Number(meta.lastNpcEventTurn) || 0
       }
     };
   }
@@ -82,6 +97,18 @@
       state.clothing.items = deepClone(payload.activeClothing.items);
       state.clothing.activeUnderwearName = payload.activeClothing.activeUnderwearName || "";
       state.clothing.lastUnderwearId = payload.activeClothing.lastUnderwearId || "";
+    }
+    if (payload.metaSnap && state.meta) {
+      const ms = payload.metaSnap;
+      state.meta.turnCounter = Number(ms.turnCounter) || 0;
+      state.meta.decayCarry = deepClone(ms.decayCarry || {});
+      state.meta.stagePending = deepClone(ms.stagePending || { target: "", streak: 0 });
+      state.meta.goalTurn = Number(ms.goalTurn) || 0;
+      state.meta.activityTurn = Number(ms.activityTurn) || 0;
+      state.meta.threadsTurn = Number(ms.threadsTurn) || 0;
+      state.meta.sceneFocusTurn = Number(ms.sceneFocusTurn) || 0;
+      state.meta.sessionTurn = Number(ms.sessionTurn) || 0;
+      state.meta.lastNpcEventTurn = Number(ms.lastNpcEventTurn) || 0;
     }
   }
 
