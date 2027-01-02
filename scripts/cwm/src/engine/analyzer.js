@@ -79,9 +79,10 @@
       if (!msgs.length) { if (!isNewAiReply) showToast("No messages yet.", "info"); return; }
       const latestMsg = msgs[msgs.length - 1];
       if (latestMsg.author === "ai") stripLeakedReminderFromMsg(latestMsg, state);
-      const latestSig = msgSig(latestMsg, msgs.length);
+      const latestSig = msgSig(latestMsg, msgs.length > 1 ? msgs[msgs.length - 2] : null);
+      const latestLegacy = msgSigLegacy(latestMsg, msgs.length);
 
-      if (latestSig === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
+      if (latestSig === state.meta.lastMsgSig || latestLegacy === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
         if (!isNewAiReply) showToast("Already synced to latest message.", "info");
         return;
       }
@@ -105,7 +106,8 @@
         startIdx = 0;
       } else {
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgSig(msgs[i], i + 1) === state.meta.lastMsgSig) { startIdx = i + 1; break; }
+          const prev = i > 0 ? msgs[i - 1] : null;
+          if (msgSig(msgs[i], prev) === state.meta.lastMsgSig || msgSigLegacy(msgs[i], i + 1) === state.meta.lastMsgSig) { startIdx = i + 1; break; }
         }
       }
       if (startIdx < 0 || startIdx >= msgs.length) startIdx = Math.max(0, msgs.length - 2);
@@ -191,7 +193,7 @@ Allowed keys (omit unchanged!):
       const { mins, stageChange } = applyFactsToState(state, facts);
       if (isNewAiReply) syncShortcutButtons(state, facts.choices);
 
-      const postSig = msgSig(msgs[msgs.length - 1], msgs.length);
+      const postSig = msgSig(msgs[msgs.length - 1], msgs.length > 1 ? msgs[msgs.length - 2] : null);
       pushSnapshot(state, postSig, msgs.length);
       RUNTIME.lastDeltas = diffSnapshots(prevSnap, state.snapshots[state.snapshots.length - 1].state);
 

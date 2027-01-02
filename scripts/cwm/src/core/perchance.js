@@ -102,30 +102,49 @@
     return all.filter((m) => m && m.author !== "system");
   }
 
-  function msgSig(msg) {
+  function msgSigLegacy(msg, nonSysCount) {
+    if (!msg) return "__init___0";
+    const txt = String(msg.content || "").trim();
+    let h = 0;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 32)}|${txt.slice(-32)}`;
+    for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
+    return `${(h >>> 0).toString(36)}_${nonSysCount}`;
+  }
+
+  function msgSig(msg, prevMsg = null) {
     if (!msg) return "__init___0";
     if (msg.id !== undefined && msg.id !== null && String(msg.id).trim()) {
       return `id_${String(msg.id).trim()}`;
     }
     const txt = String(msg.content || "").trim();
     const mid = txt.length > 96 ? txt.slice(Math.floor(txt.length / 2) - 16, Math.floor(txt.length / 2) + 16) : "";
+    const pTxt = prevMsg ? String(prevMsg.content || "").trim() : "";
+    const pSalt = prevMsg ? `${prevMsg.author}|${pTxt.length}|${pTxt.slice(-24)}` : "";
     let h = 0;
-    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}`;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}|${pSalt}`;
     for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
     return `c_${(h >>> 0).toString(36)}_${txt.length}`;
   }
 
-  function getLatestNonSysMessage() {
+  function getLatestNonSysPair() {
     const all = (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) ? oc.thread.messages : [];
+    let latest = null, prev = null;
     for (let i = all.length - 1; i >= 0; i--) {
-      if (all[i] && all[i].author !== "system") return all[i];
+      if (all[i] && all[i].author !== "system") {
+        if (!latest) latest = all[i];
+        else { prev = all[i]; break; }
+      }
     }
-    return null;
+    return { latest, prev };
+  }
+
+  function getLatestNonSysMessage() {
+    return getLatestNonSysPair().latest;
   }
 
   function getLatestMsgSig() {
-    const latest = getLatestNonSysMessage();
-    return latest ? msgSig(latest) : "__init___0";
+    const { latest, prev } = getLatestNonSysPair();
+    return latest ? msgSig(latest, prev) : "__init___0";
   }
 
   function postHiddenFromAi(content) {

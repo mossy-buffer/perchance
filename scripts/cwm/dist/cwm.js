@@ -1,18 +1,16 @@
 /**
- * Perchance Character & World Manager 7.16.0 (Re-Audit Fixes & Long-Term Stability)
- * - Fixed P0/P1 bootstrap regression: empty relationshipBaseline default (no hardcoded stepsiblings)
- * - Fixed P1 runTimeSkip("nextSch"): only mark schedule item done when reached within 12h cap
- * - Index-independent msgSig() (uses msg.id or content hash) + O(1) tail-scan watchdog
- * - Reminder word-cap transparency: RUNTIME.droppedBlocks shown in Diagnose panel
- * - Auto-pruning for schedule (done/skipped) & completed/paused activities in saveState()
- * - BM25 threshold adjusted for small archives (N < 5); soft-cap documented in applyDampedDelta()
- * - Keeps all v7.15.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.1 (v7.16.0 Re-Audit Patch)
+ * - Neighbor-salted msgSig(msg, prevMsg) + legacy v7.15.0 format migration compatibility
+ * - Fixed slice(-0) bug in activities pruning when active.length >= 12
+ * - Omitted empty () in Dynamic reminder line when relationshipBaseline is blank
+ * - Cleaned up remaining nonSysCount msgSig() arguments
+ * - Keeps all v7.16.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";
 
   // === config.js ===
-  const VERSION = "7.16.0";
+  const VERSION = "7.16.1";
   if (window.__CWM_VERSION__ === VERSION) {
     if (typeof window.__CWM_V7_RENDER__ === "function") window.__CWM_V7_RENDER__(true);
     return;
@@ -421,30 +419,49 @@
     return all.filter((m) => m && m.author !== "system");
   }
 
-  function msgSig(msg) {
+  function msgSigLegacy(msg, nonSysCount) {
+    if (!msg) return "__init___0";
+    const txt = String(msg.content || "").trim();
+    let h = 0;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 32)}|${txt.slice(-32)}`;
+    for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
+    return `${(h >>> 0).toString(36)}_${nonSysCount}`;
+  }
+
+  function msgSig(msg, prevMsg = null) {
     if (!msg) return "__init___0";
     if (msg.id !== undefined && msg.id !== null && String(msg.id).trim()) {
       return `id_${String(msg.id).trim()}`;
     }
     const txt = String(msg.content || "").trim();
     const mid = txt.length > 96 ? txt.slice(Math.floor(txt.length / 2) - 16, Math.floor(txt.length / 2) + 16) : "";
+    const pTxt = prevMsg ? String(prevMsg.content || "").trim() : "";
+    const pSalt = prevMsg ? `${prevMsg.author}|${pTxt.length}|${pTxt.slice(-24)}` : "";
     let h = 0;
-    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}`;
+    const sample = `${msg.author}|${txt.length}|${txt.slice(0, 48)}|${mid}|${txt.slice(-48)}|${pSalt}`;
     for (let i = 0; i < sample.length; i++) h = ((h << 5) - h + sample.charCodeAt(i)) | 0;
     return `c_${(h >>> 0).toString(36)}_${txt.length}`;
   }
 
-  function getLatestNonSysMessage() {
+  function getLatestNonSysPair() {
     const all = (typeof oc !== "undefined" && oc.thread && Array.isArray(oc.thread.messages)) ? oc.thread.messages : [];
+    let latest = null, prev = null;
     for (let i = all.length - 1; i >= 0; i--) {
-      if (all[i] && all[i].author !== "system") return all[i];
+      if (all[i] && all[i].author !== "system") {
+        if (!latest) latest = all[i];
+        else { prev = all[i]; break; }
+      }
     }
-    return null;
+    return { latest, prev };
+  }
+
+  function getLatestNonSysMessage() {
+    return getLatestNonSysPair().latest;
   }
 
   function getLatestMsgSig() {
-    const latest = getLatestNonSysMessage();
-    return latest ? msgSig(latest) : "__init___0";
+    const { latest, prev } = getLatestNonSysPair();
+    return latest ? msgSig(latest, prev) : "__init___0";
   }
 
   function postHiddenFromAi(content) {
@@ -651,7 +668,8 @@
       }
       if (Array.isArray(state.fast.activities) && state.fast.activities.length > 12) {
         const active = state.fast.activities.filter((a) => a && a.status === "active");
-        const other = state.fast.activities.filter((a) => a && a.status !== "active").slice(-Math.max(0, 12 - active.length));
+        const keepOther = Math.max(0, 12 - active.length);
+        const other = keepOther > 0 ? state.fast.activities.filter((a) => a && a.status !== "active").slice(-keepOther) : [];
         state.fast.activities = [...active, ...other];
       }
       oc.thread.customData.cwm7 = state;
@@ -687,7 +705,11 @@
   function reconcileTimeline(state) {
     const msgs = getNonSystemMessages();
     if (!state.snapshots.length) return false;
-    const currentSigs = new Set(msgs.map((m, i) => msgSig(m, i + 1)));
+    const currentSigs = new Set();
+    msgs.forEach((m, i) => {
+      currentSigs.add(msgSig(m, i > 0 ? msgs[i - 1] : null));
+      currentSigs.add(msgSigLegacy(m, i + 1));
+    });
     currentSigs.add("__init___0");
     const lastSnap = state.snapshots[state.snapshots.length - 1];
     if (currentSigs.has(lastSnap.sig)) return false;
@@ -1876,7 +1898,8 @@
     const stageGuide = (r.stage === "casual-banter" && highActiveTension)
       ? "Teasing baseline currently disrupted by awkward, hesitant physical tension—still guarded, not eagerly romantic."
       : (STAGE_GUIDES[r.stage] || STAGE_GUIDES["casual-banter"]);
-    blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide} (${state.profile.relationshipBaseline})` });
+    const relBase = String(state.profile.relationshipBaseline || "").trim();
+    blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide}${relBase ? ` (${relBase})` : ""}` });
 
     const uLook = String(state.profile.userVisualAppearance || "").replace(/\s+/g, " ").trim();
     if (uLook && (r.attraction >= 25 || state.meta.turnCounter <= 5)) {
@@ -2734,9 +2757,10 @@
       if (!msgs.length) { if (!isNewAiReply) showToast("No messages yet.", "info"); return; }
       const latestMsg = msgs[msgs.length - 1];
       if (latestMsg.author === "ai") stripLeakedReminderFromMsg(latestMsg, state);
-      const latestSig = msgSig(latestMsg, msgs.length);
+      const latestSig = msgSig(latestMsg, msgs.length > 1 ? msgs[msgs.length - 2] : null);
+      const latestLegacy = msgSigLegacy(latestMsg, msgs.length);
 
-      if (latestSig === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
+      if (latestSig === state.meta.lastMsgSig || latestLegacy === state.meta.lastMsgSig || latestSig === RUNTIME.inFlightSig) {
         if (!isNewAiReply) showToast("Already synced to latest message.", "info");
         return;
       }
@@ -2760,7 +2784,8 @@
         startIdx = 0;
       } else {
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgSig(msgs[i], i + 1) === state.meta.lastMsgSig) { startIdx = i + 1; break; }
+          const prev = i > 0 ? msgs[i - 1] : null;
+          if (msgSig(msgs[i], prev) === state.meta.lastMsgSig || msgSigLegacy(msgs[i], i + 1) === state.meta.lastMsgSig) { startIdx = i + 1; break; }
         }
       }
       if (startIdx < 0 || startIdx >= msgs.length) startIdx = Math.max(0, msgs.length - 2);
@@ -2846,7 +2871,7 @@ Allowed keys (omit unchanged!):
       const { mins, stageChange } = applyFactsToState(state, facts);
       if (isNewAiReply) syncShortcutButtons(state, facts.choices);
 
-      const postSig = msgSig(msgs[msgs.length - 1], msgs.length);
+      const postSig = msgSig(msgs[msgs.length - 1], msgs.length > 1 ? msgs[msgs.length - 2] : null);
       pushSnapshot(state, postSig, msgs.length);
       RUNTIME.lastDeltas = diffSnapshots(prevSnap, state.snapshots[state.snapshots.length - 1].state);
 
@@ -5148,10 +5173,15 @@ JSON: {"name":"Short Title","cat":"Everyday|Costume|Going Out|Pool|Night","allur
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
             if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
-            const latest = getLatestNonSysMessage();
+            const { latest, prev } = getLatestNonSysPair();
             if (!latest || latest.author !== "ai") return;
-            const sig = msgSig(latest);
-            if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            const sig = msgSig(latest, prev);
+            const lastSaved = String(st.meta.lastMsgSig || "");
+            if (!sig || sig === lastSaved || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            if (lastSaved && lastSaved !== "__init___0" && !lastSaved.startsWith("id_") && !lastSaved.startsWith("c_")) {
+              const allNonSys = getNonSystemMessages();
+              if (msgSigLegacy(latest, allNonSys.length) === lastSaved) return;
+            }
             window.__CWM_V7_LAST_WATCH_SIG__ = sig;
             if (typeof window.__CWM_V7_MSG__ === "function") {
               window.__CWM_V7_MSG__({ message: latest });

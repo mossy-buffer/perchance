@@ -244,10 +244,15 @@
             if (RUNTIME.isProcessing || RUNTIME.isBootstrapping || RUNTIME.queue.length || RUNTIME.modal) return;
             const st = (typeof oc !== "undefined" && oc.thread?.customData) ? oc.thread.customData.cwm7 : null;
             if (!st || !st.meta?.onboarded || !st.meta?.options?.autoAnalyze) return;
-            const latest = getLatestNonSysMessage();
+            const { latest, prev } = getLatestNonSysPair();
             if (!latest || latest.author !== "ai") return;
-            const sig = msgSig(latest);
-            if (!sig || sig === st.meta.lastMsgSig || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            const sig = msgSig(latest, prev);
+            const lastSaved = String(st.meta.lastMsgSig || "");
+            if (!sig || sig === lastSaved || sig === window.__CWM_V7_LAST_WATCH_SIG__) return;
+            if (lastSaved && lastSaved !== "__init___0" && !lastSaved.startsWith("id_") && !lastSaved.startsWith("c_")) {
+              const allNonSys = getNonSystemMessages();
+              if (msgSigLegacy(latest, allNonSys.length) === lastSaved) return;
+            }
             window.__CWM_V7_LAST_WATCH_SIG__ = sig;
             if (typeof window.__CWM_V7_MSG__ === "function") {
               window.__CWM_V7_MSG__({ message: latest });

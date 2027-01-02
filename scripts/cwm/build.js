@@ -38,14 +38,12 @@ const FILES = [
 ];
 
 const HEADER = `/**
- * Perchance Character & World Manager 7.16.0 (Re-Audit Fixes & Long-Term Stability)
- * - Fixed P0/P1 bootstrap regression: empty relationshipBaseline default (no hardcoded stepsiblings)
- * - Fixed P1 runTimeSkip("nextSch"): only mark schedule item done when reached within 12h cap
- * - Index-independent msgSig() (uses msg.id or content hash) + O(1) tail-scan watchdog
- * - Reminder word-cap transparency: RUNTIME.droppedBlocks shown in Diagnose panel
- * - Auto-pruning for schedule (done/skipped) & completed/paused activities in saveState()
- * - BM25 threshold adjusted for small archives (N < 5); soft-cap documented in applyDampedDelta()
- * - Keeps all v7.15.0-v7.5.0 features (zero dependencies, no native dialogs).
+ * Perchance Character & World Manager 7.16.1 (v7.16.0 Re-Audit Patch)
+ * - Neighbor-salted msgSig(msg, prevMsg) + legacy v7.15.0 format migration compatibility
+ * - Fixed slice(-0) bug in activities pruning when active.length >= 12
+ * - Omitted empty () in Dynamic reminder line when relationshipBaseline is blank
+ * - Cleaned up remaining nonSysCount msgSig() arguments
+ * - Keeps all v7.16.0-v7.5.0 features (zero dependencies, no native dialogs).
  */
 (function () {
   "use strict";

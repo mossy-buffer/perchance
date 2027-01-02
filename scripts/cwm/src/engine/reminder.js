@@ -114,7 +114,8 @@
     const stageGuide = (r.stage === "casual-banter" && highActiveTension)
       ? "Teasing baseline currently disrupted by awkward, hesitant physical tension—still guarded, not eagerly romantic."
       : (STAGE_GUIDES[r.stage] || STAGE_GUIDES["casual-banter"]);
-    blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide} (${state.profile.relationshipBaseline})` });
+    const relBase = String(state.profile.relationshipBaseline || "").trim();
+    blocks.push({ p: 1, t: `Dynamic (${r.stage}): ${stageGuide}${relBase ? ` (${relBase})` : ""}` });
 
     const uLook = String(state.profile.userVisualAppearance || "").replace(/\s+/g, " ").trim();
     if (uLook && (r.attraction >= 25 || state.meta.turnCounter <= 5)) {

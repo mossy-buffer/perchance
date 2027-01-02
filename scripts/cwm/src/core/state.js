@@ -138,7 +138,8 @@
       }
       if (Array.isArray(state.fast.activities) && state.fast.activities.length > 12) {
         const active = state.fast.activities.filter((a) => a && a.status === "active");
-        const other = state.fast.activities.filter((a) => a && a.status !== "active").slice(-Math.max(0, 12 - active.length));
+        const keepOther = Math.max(0, 12 - active.length);
+        const other = keepOther > 0 ? state.fast.activities.filter((a) => a && a.status !== "active").slice(-keepOther) : [];
         state.fast.activities = [...active, ...other];
       }
       oc.thread.customData.cwm7 = state;
@@ -174,7 +175,11 @@
   function reconcileTimeline(state) {
     const msgs = getNonSystemMessages();
     if (!state.snapshots.length) return false;
-    const currentSigs = new Set(msgs.map((m, i) => msgSig(m, i + 1)));
+    const currentSigs = new Set();
+    msgs.forEach((m, i) => {
+      currentSigs.add(msgSig(m, i > 0 ? msgs[i - 1] : null));
+      currentSigs.add(msgSigLegacy(m, i + 1));
+    });
     currentSigs.add("__init___0");
     const lastSnap = state.snapshots[state.snapshots.length - 1];
     if (currentSigs.has(lastSnap.sig)) return false;
